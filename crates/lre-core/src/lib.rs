@@ -1,5 +1,6 @@
-//! Wage reconciliation only. Does not decide legal entitlement or liability.
+//! Wage reconciliation and evidence triage. Does not decide legal entitlement or liability.
 #![forbid(unsafe_code)]
+pub mod evidence;
 use std::collections::BTreeSet;
 
 /// All amounts in CNY fen; one input covers one worker, payer and pay period.
