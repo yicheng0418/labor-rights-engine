@@ -18,7 +18,7 @@ With a Rust stable toolchain installed:
 
 ```sh
 cargo test --workspace
-````
+```
 
 The dependency-free `lre-core` crate calculates signed wage reconciliation differences in CNY fen using externally verified entries, retains evidence identifiers, rejects duplicate IDs and overflow, and abstains from finalizing incomplete records. Its eight synthetic tests are not validated legal cases. Actual legal rules, independent review, evidence intake, and CLI remain future work.
 
@@ -39,3 +39,7 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 - [Rust procedure screening](crates/lre-core/src/procedure.rs): distinguishes limitation pathways, flags urgent award review, oral filing and advance execution review; only calendar reference dates, not legal deadlines.
 - [Rule references and limits](rules/CN/procedure-screening-v0.1.md).
 - 29 synthetic tests written across core, evidence and procedure; independent legal review, case replay, AI interface and formal licensing remain pending.
+
+## Strategic roadmap
+
+[中文战略路线图 / Strategic roadmap](docs/ROADMAP.zh-CN.md): proposed release gates, legal verification, worker-first design, privacy, sustainability and prioritized work packages. Versions and targets are proposals, not completed releases.
