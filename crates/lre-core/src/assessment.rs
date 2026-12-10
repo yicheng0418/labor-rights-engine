@@ -4,7 +4,7 @@
 use crate::{evidence, procedure, reconcile, Entry, Evidence, Kind, Ledger, Reconciliation, Error};
 use crate::evidence::Truth;
 use crate::procedure::{Date, Relationship, Stage};
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Jurisdiction { Shanghai, Other, Unknown }
@@ -139,10 +139,11 @@ pub fn assess(input: &Input) -> Report {
         serious_livelihood_impact: input.serious_livelihood_impact.truth(),
     });
 
-    let mut ids = BTreeSet::new();
+    let mut ids = BTreeMap::new();
+    for item in &input.evidence_items { *ids.entry(item.id.as_str()).or_insert(0usize) += 1; }
     let mut evidence = Vec::new();
     for item in &input.evidence_items {
-        if item.id.trim().is_empty() || !ids.insert(item.id.as_str()) {
+        if item.id.trim().is_empty() || ids.get(item.id.as_str()) != Some(&1) {
             if !issues.contains(&Issue::MissingOrDuplicateEvidenceId) {
                 issues.push(Issue::MissingOrDuplicateEvidenceId);
             }
@@ -265,7 +266,7 @@ mod tests {
     #[test] fn repeated_evidence_ids_flagged() {
         let mut i=baseline();i.evidence_items=vec![missing_record(),missing_record()];
         let r=assess(&i);
-        assert_eq!(r.evidence.len(),1);
+        assert!(r.evidence.is_empty());
         assert!(r.issues.contains(&Issue::MissingOrDuplicateEvidenceId));
     }
     #[test] fn future_period_rejected() {
