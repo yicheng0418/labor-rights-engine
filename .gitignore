@@ -1,0 +1,5 @@
+/target/
+.env
+*.pem
+/private-data/
+/local-evidence/
