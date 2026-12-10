@@ -27,3 +27,9 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 - [10 official case summaries](cases/CN/official-seed-v0.1.json): source-checked development samples, pending independent legal review; not a representative dataset or an independent evaluation set.
 - [7 draft rule candidates](rules/CN/draft-rule-catalog-v0.1.md): source-linked, not executable rules.
 - All cases lack complete arithmetic replay inputs. No accuracy score is claimed. Actual receipts are unknown as exact amounts in all ten cases.
+
+## Evidence triage milestone
+
+- [Evidence triage module](crates/lre-core/src/evidence.rs): three-valued logic, procedural evidence-gap suggestions and nine synthetic tests. No automated legal finding; inputs require external verification. Legal review pending.
+- [Worker-first design (Chinese)](docs/worker-first-design.zh-CN.md): free basic functions, accessible local-first interaction, privacy, and timely professional referral as design goals, not released services.
+- Total synthetic tests written: 17. Real case validation and user-facing interface are pending.
