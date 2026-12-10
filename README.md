@@ -33,3 +33,9 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 - [Evidence triage module](crates/lre-core/src/evidence.rs): three-valued logic, procedural evidence-gap suggestions and nine synthetic tests. No automated legal finding; inputs require external verification. Legal review pending.
 - [Worker-first design (Chinese)](docs/worker-first-design.zh-CN.md): free basic functions, accessible local-first interaction, privacy, and timely professional referral as design goals, not released services.
 - Total synthetic tests written: 17. Real case validation and user-facing interface are pending.
+
+## Procedure screening milestone
+
+- [Rust procedure screening](crates/lre-core/src/procedure.rs): distinguishes limitation pathways, flags urgent award review, oral filing and advance execution review; only calendar reference dates, not legal deadlines.
+- [Rule references and limits](rules/CN/procedure-screening-v0.1.md).
+- 29 synthetic tests written across core, evidence and procedure; independent legal review, case replay, AI interface and formal licensing remain pending.
