@@ -1,0 +1,298 @@
+{
+  "schema_version": "0.1",
+  "scope": "CN",
+  "source_checked_on": "2026-12-10",
+  "note": "原创简要摘述，非完整文书；不含姓名、原始私密资料；null表示未知或不适用，需结合claim_type判断。判决金额不是到账金额。所有样本仅供开发，非独立测试集。",
+  "cases": [
+    {
+      "id": "CN-0001",
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/319151.html",
+      "locator": "第二批 案例3",
+      "claim_type": "overtime",
+      "facts": "实际安排加班且有考勤、聊天和会议记录，企业未审批。",
+      "features": [
+        "employer_arranged_work",
+        "approval_missing",
+        "corroborating_records"
+      ],
+      "stages": [
+        {
+          "stage": "arbitration",
+          "outcome": "supported",
+          "award_fen": 5000000
+        },
+        {
+          "stage": "first_instance",
+          "outcome": "supported",
+          "award_fen": 5000000,
+          "final": true
+        }
+      ],
+      "claim_fen": 5000000,
+      "actual_received_fen": null,
+      "receipt_status": "not_reported",
+      "design_assertion": "审批缺失不等于没有加班。",
+      "review_status": "official_summary_checked_pending_independent_legal_review",
+      "split": "development",
+      "arithmetic_replay": "insufficient_inputs"
+    },
+    {
+      "id": "CN-0002",
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/319151.html",
+      "locator": "第二批 案例4",
+      "claim_type": "overtime",
+      "facts": "约定月薪4000元包含加班费，但以最低工资为基数折算仍不足。",
+      "features": [
+        "bundled_pay",
+        "statutory_floor"
+      ],
+      "stages": [
+        {
+          "stage": "arbitration",
+          "outcome": "supported",
+          "award_fen": 1700000,
+          "final": true
+        }
+      ],
+      "claim_fen": 1700000,
+      "actual_received_fen": null,
+      "receipt_status": "not_reported",
+      "design_assertion": "包薪须分解检验法定底线；摘要缺完整工时，不能独立复算。",
+      "review_status": "official_summary_checked_pending_independent_legal_review",
+      "split": "development",
+      "arithmetic_replay": "insufficient_inputs"
+    },
+    {
+      "id": "CN-0003",
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/319151.html",
+      "locator": "第二批 案例6",
+      "claim_type": "overtime",
+      "facts": "考勤APP与工资记录互证；企业否认但未出示其控制的记录。",
+      "features": [
+        "employer_controls_evidence",
+        "corroborating_records",
+        "employer_nonproduction"
+      ],
+      "stages": [
+        {
+          "stage": "arbitration",
+          "outcome": "supported",
+          "award_fen": 1000000,
+          "final": true
+        }
+      ],
+      "claim_fen": 1000000,
+      "actual_received_fen": null,
+      "receipt_status": "not_reported",
+      "design_assertion": "识别证明妨碍；由裁审机构判断不利后果。",
+      "review_status": "official_summary_checked_pending_independent_legal_review",
+      "split": "development",
+      "arithmetic_replay": "insufficient_inputs"
+    },
+    {
+      "id": "CN-0004",
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/319151.html",
+      "locator": "第二批 案例9",
+      "claim_type": "overtime",
+      "facts": "离职结清确认与其他材料矛盾，企业未证明支付。",
+      "features": [
+        "settlement_disputed",
+        "payment_evidence_missing",
+        "contradictory_record"
+      ],
+      "stages": [
+        {
+          "stage": "first_instance",
+          "outcome": "rejected",
+          "award_fen": 0
+        },
+        {
+          "stage": "second_instance",
+          "outcome": "partially_supported",
+          "award_fen": 2440489
+        }
+      ],
+      "claim_fen": 8226100,
+      "actual_received_fen": null,
+      "receipt_status": "not_reported",
+      "design_assertion": "签字不自动证明付款；审查协议效力与实际履行。",
+      "review_status": "official_summary_checked_pending_independent_legal_review",
+      "split": "development",
+      "arithmetic_replay": "insufficient_inputs"
+    },
+    {
+      "id": "CN-0005",
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/401172.html",
+      "locator": "第三批 案例2",
+      "claim_type": "employment_relationship",
+      "facts": "众包配送员可自行决定上线时长与接单量，但受平台计价及服务规则约束。",
+      "features": [
+        "worktime_autonomous",
+        "volume_autonomous",
+        "algorithmic_pricing",
+        "weak_organizational_control"
+      ],
+      "stages": [
+        {
+          "stage": "arbitration",
+          "outcome": "rejected",
+          "award_fen": null
+        }
+      ],
+      "claim_fen": null,
+      "actual_received_fen": null,
+      "receipt_status": "not_reported",
+      "design_assertion": "本案未确认劳动关系；其他报酬权利并非本案裁决对象。",
+      "review_status": "official_summary_checked_pending_independent_legal_review",
+      "split": "development",
+      "arithmetic_replay": "insufficient_inputs"
+    },
+    {
+      "id": "CN-0006",
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/401172.html",
+      "locator": "第三批 案例3",
+      "claim_type": "employment_relationship",
+      "facts": "名义外包未实际履行，配送站点经营企业直接管理考勤、服务和报酬。",
+      "features": [
+        "nominal_outsourcing",
+        "actual_management",
+        "payer_identified"
+      ],
+      "stages": [
+        {
+          "stage": "arbitration",
+          "outcome": "relationship_confirmed_with_actual_manager",
+          "award_fen": null
+        }
+      ],
+      "claim_fen": null,
+      "actual_received_fen": null,
+      "receipt_status": "not_reported",
+      "design_assertion": "依据实际管理而非合同标签识别主体。",
+      "review_status": "official_summary_checked_pending_independent_legal_review",
+      "split": "development",
+      "arithmetic_replay": "insufficient_inputs"
+    },
+    {
+      "id": "CN-0007",
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/450651.html",
+      "locator": "指导性案例238号",
+      "claim_type": "employment_relationship",
+      "facts": "专送骑手被要求注册个体户，仍受站点排班、接单与报酬管理。",
+      "features": [
+        "self_employment_label",
+        "mandatory_dispatch",
+        "shift_control",
+        "subcontracting"
+      ],
+      "stages": [
+        {
+          "stage": "arbitration",
+          "outcome": "rejected",
+          "award_fen": null
+        },
+        {
+          "stage": "first_instance",
+          "outcome": "relationship_confirmed",
+          "award_fen": null,
+          "final": true
+        }
+      ],
+      "claim_fen": null,
+      "actual_received_fen": null,
+      "receipt_status": "not_reported",
+      "design_assertion": "不能以个体户身份直接拒绝；判决日期2021-08-02，指导案例发布日期2024-12-20。",
+      "review_status": "official_summary_checked_pending_independent_legal_review",
+      "split": "development",
+      "arithmetic_replay": "insufficient_inputs"
+    },
+    {
+      "id": "CN-0008",
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/518671.html",
+      "locator": "案例五",
+      "claim_type": "remuneration_liability",
+      "facts": "无资质招聘者借用传媒企业资质经营，证据支持挂靠而不足以确认劳动者与该企业劳动关系。",
+      "features": [
+        "unqualified_hirer",
+        "affiliation_supported",
+        "employment_not_established"
+      ],
+      "stages": [
+        {
+          "stage": "arbitration",
+          "outcome": "rejected_against_company",
+          "award_fen": null
+        },
+        {
+          "stage": "court",
+          "outcome": "joint_payment_order",
+          "award_fen": null
+        }
+      ],
+      "claim_fen": null,
+      "actual_received_fen": null,
+      "receipt_status": "not_reported",
+      "design_assertion": "关系认定与用工主体责任分开；不得将共同支付擅改为连带责任。",
+      "review_status": "official_summary_checked_pending_independent_legal_review",
+      "split": "development",
+      "arithmetic_replay": "insufficient_inputs"
+    },
+    {
+      "id": "CN-0009",
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/518671.html",
+      "locator": "案例六",
+      "claim_type": "enforcement",
+      "facts": "271名劳动者调解后企业无力付款，法院衔接执行与破产处置。",
+      "features": [
+        "insolvency",
+        "mediation",
+        "enforcement_bankruptcy"
+      ],
+      "stages": [
+        {
+          "stage": "mediation",
+          "outcome": "wages_social_insurance_and_compensation_confirmed",
+          "award_fen": null
+        },
+        {
+          "stage": "enforcement",
+          "outcome": "wages_paid_social_insurance_remitted_compensation_fully_paid",
+          "award_fen": null
+        }
+      ],
+      "claim_fen": null,
+      "actual_received_fen": null,
+      "receipt_status": "official_summary_reports_full_satisfaction_by_category",
+      "design_assertion": "工资、社保补缴与经济补偿独立计量；摘要工资为约数，不录成精确值。",
+      "review_status": "official_summary_checked_pending_independent_legal_review",
+      "split": "development",
+      "arithmetic_replay": "insufficient_inputs"
+    },
+    {
+      "id": "CN-0010",
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/498691.html",
+      "locator": "案例三",
+      "claim_type": "enforcement",
+      "facts": "463名员工工资经财产归集、破产衔接与人社垫付实现全额清偿。",
+      "features": [
+        "insolvency",
+        "receivable_discovery",
+        "advance_payment"
+      ],
+      "stages": [
+        {
+          "stage": "enforcement",
+          "outcome": "wages_fully_paid",
+          "award_fen": null
+        }
+      ],
+      "claim_fen": null,
+      "actual_received_fen": null,
+      "receipt_status": "official_summary_reports_100_percent_wage_recovery",
+      "design_assertion": "垫付与后续支付不得重复计数；摘要未提供精确工资总额。",
+      "review_status": "official_summary_checked_pending_independent_legal_review",
+      "split": "development",
+      "arithmetic_replay": "insufficient_inputs"
+    }
+  ]
+}
