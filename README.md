@@ -9,3 +9,15 @@ Our goal is to help workers verify what they are owed, understand evidence gaps,
 Initial focus: China, with Shanghai as a candidate jurisdiction for validated rules. The arithmetic kernel does not itself determine legal entitlement.
 
 License selection: Apache-2.0 proposed; formal license file to be confirmed before claiming an open-source release.
+
+[中文说明](README.zh-CN.md) | [Case benchmark protocol](docs/case-benchmark.md) | [Public research sources](research/public-sources.md)
+
+## Quick start
+
+With a Rust stable toolchain installed:
+
+```sh
+cargo test --workspace
+````
+
+The dependency-free `lre-core` crate calculates signed wage reconciliation differences in CNY fen using externally verified entries, retains evidence identifiers, rejects duplicate IDs and overflow, and abstains from finalizing incomplete records. Its eight synthetic tests are not validated legal cases. Actual legal rules, independent review, evidence intake, and CLI remain future work.
