@@ -43,3 +43,9 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 ## Strategic roadmap
 
 [中文战略路线图 / Strategic roadmap](docs/ROADMAP.zh-CN.md): proposed release gates, legal verification, worker-first design, privacy, sustainability and prioritized work packages. Versions and targets are proposals, not completed releases.
+
+## P0 integrated assessment
+
+- [Unified Rust assessment entry point](crates/lre-core/src/assessment.rs) combines reconciliation, evidence and procedure screening for a single worker/payer/wage period. Reviewed facts remain external attestations; reported facts do not activate reviewed legal branches.
+- [Input/output contract and limitations](docs/assessment-contract-v0.1.md).
+- 41 synthetic tests written (12 new cross-module tests); no claim of real-case legal validity. Public use, licensing, independent legal review, source authentication and serialization are still pending.
