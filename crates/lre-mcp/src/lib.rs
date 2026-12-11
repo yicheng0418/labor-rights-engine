@@ -8,6 +8,7 @@ use std::io::{self, BufRead, Write};
 pub const PROTOCOL: &str = "2025-11-25";
 pub const MAX_LINE_BYTES: usize = 32768;
 const TOOL: &str = "lre_assess_wages";
+const AGENT_MANIFEST: &str = include_str!("../../../interfaces/agent-tool.json");
 const REQUEST_SCHEMA: &str = include_str!("../../../interfaces/schemas/reported-wage-request-v1.json");
 const RESPONSE_SCHEMA: &str = include_str!("../../../interfaces/schemas/reported-wage-response-v1.json");
 
@@ -50,7 +51,7 @@ fn schema(raw:&str)->Value { serde_json::from_str(raw).expect("checked-in schema
 fn tool()->Value {
     json!({
         "name":TOOL,
-        "description":"Research prototype. Calculate a signed difference between unverified reported wage amounts in CNY fen and give protective review prompts. Use synthetic data only. Never infer legal entitlement, liability, or deadlines; do not submit personal data. Confirm common worker, payer, period and basis with the user.",
+        "description":schema(AGENT_MANIFEST)["tool"]["description"],
         "inputSchema":schema(REQUEST_SCHEMA),
         "outputSchema":schema(RESPONSE_SCHEMA),
         "annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}
