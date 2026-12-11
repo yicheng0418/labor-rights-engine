@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LRE reported wage response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "engine_version",
+    "status",
+    "currency",
+    "reported_difference_fen",
+    "verified_claim_fen",
+    "legal_determination",
+    "issues",
+    "evidence_to_review",
+    "actions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "engine_version": {
+      "type": "string"
+    },
+    "status": {
+      "const": "requires_verification"
+    },
+    "currency": {
+      "const": "CNY"
+    },
+    "reported_difference_fen": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": -1000000000000,
+      "maximum": 1000000000000
+    },
+    "verified_claim_fen": {
+      "type": "null"
+    },
+    "legal_determination": {
+      "const": false
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "facts_not_independently_verified",
+          "legal_applicability_unreviewed",
+          "deductions_not_assessed",
+          "reported_due_missing",
+          "reported_payment_missing",
+          "same_basis_not_confirmed_by_caller",
+          "jurisdiction_outside_initial_scope_or_unknown"
+        ]
+      }
+    },
+    "evidence_to_review": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "wage_agreement",
+          "payment_records",
+          "deduction_details",
+          "work_records"
+        ]
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "seek_prompt_professional_review",
+          "verify_procedure_applicability",
+          "preserve_claim_and_date_evidence",
+          "verify_jurisdiction_and_filing",
+          "explain_arbitration_fee_free",
+          "explain_oral_application",
+          "review_interruption_suspension",
+          "review_advance_execution_application",
+          "review_award_deadline_immediately",
+          "review_enforcement_of_effective_instrument"
+        ]
+      }
+    }
+  }
+}
