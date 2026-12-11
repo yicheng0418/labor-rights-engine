@@ -87,3 +87,9 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 
 - [Modern local MCP endpoint](crates/lre-gateway/src/modern.rs) adds a limited 2026-07-28 stateless JSON subset at `/mcp`, behind the existing loopback gateway authorization and shared quota. Supports discover, list, call and ping, not full conformance or public Remote MCP.
 - [Protocol and local setup (Chinese)](docs/mcp-http-modern.zh-CN.md). Ten new synthetic tests; 108 written across the workspace, subject to CI verification. No external client compatibility, public URL, OAuth, TLS, independent legal validation or formal license.
+
+## Low-cost public access preview
+
+- [Chinese static research preview source](docs/public-preview/index.html), [machine-readable knowledge index](docs/public-preview/knowledge.json), and [AI reading index](docs/public-preview/llms.txt). No login, API key, backend or model inference required for local demo. Source only, not a deployed website. Synthetic browser arithmetic is JavaScript, not Rust/WASM. Do not submit real personal data.
+- [Doubao Skill draft](integrations/doubao/SKILL.md): not built, submitted, approved or published on Doubao. Actual AI retrieval and client interoperability remain untested.
+- Eight browser arithmetic unit tests added to CI, in addition to 108 prior Rust tests. See latest CI before claiming pass. Formal licensing, legal/privacy/security review and hosting remain pending.
