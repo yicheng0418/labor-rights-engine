@@ -82,3 +82,8 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 - [Authenticated REST gateway](crates/lre-gateway/src/lib.rs) binds only to 127.0.0.1:8766, exposes health, tool discovery and reported wage assessment, reuses lre-api, and adds shared-secret authorization, a global assessment quota and request limits.
 - [Gateway setup and release gates (Chinese)](docs/gateway-preflight.zh-CN.md). No public URL or Remote MCP endpoint; synthetic data only. Do not proxy or expose it to the internet.
 - 12 new synthetic gateway tests; 98 total written across the workspace, subject to latest CI verification. License, independent legal/security review, real model evaluation and hosting decisions remain pending.
+
+## G5 modern MCP HTTP research adapter
+
+- [Modern local MCP endpoint](crates/lre-gateway/src/modern.rs) adds a limited 2026-07-28 stateless JSON subset at `/mcp`, behind the existing loopback gateway authorization and shared quota. Supports discover, list, call and ping, not full conformance or public Remote MCP.
+- [Protocol and local setup (Chinese)](docs/mcp-http-modern.zh-CN.md). Ten new synthetic tests; 108 written across the workspace, subject to CI verification. No external client compatibility, public URL, OAuth, TLS, independent legal validation or formal license.
