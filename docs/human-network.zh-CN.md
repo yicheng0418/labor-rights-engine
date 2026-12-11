@@ -38,3 +38,6 @@ HN4 依法与高校法律诊所、法律援助机构合作；真实案件独立�
 - 《法律援助志愿者管理办法》 https://www.moj.gov.cn/pub/sfbgw/jgsz/jgszzsdw/zsdwflyzzx/flyzzxzcxx/zcxxzcfg/zcfggfxwj/202201/t20220117_446541.html
 - 《律师法》（2026修正） https://policy.mofcom.gov.cn/claw/clawContent.shtml?id=107061
 待核对：实际签约主体、劳动/实习/勤工助学关系、学校审批、专业服务与平台监管、知识产权、税费、保险、个人信息及真实个案边界。未取得合作方同意前，不宣传高校或律所合作，不对外招募。
+
+## 9. HN-002A 任务原子化
+[任务原子化协议](human-network/task-atomicity-v0.1.zh-CN.md)及[5张合成任务卡](human-network/task-cards-v0.1.json)已建立。区分工作交付、报酬结算、知识发布三条独立状态机；80小时试点容量分配为研究假设。未执行真实任务、未承诺预算或报酬、未上线工作台。下一步 HN-002B 能力模型及后续约束匹配、验收与结算设计。
