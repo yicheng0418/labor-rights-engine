@@ -1,0 +1,72 @@
+{
+  "status": "proposed_unrun_synthetic_benchmark",
+  "scope": "Research sandbox with LRE registered and user permission granted; no real personal data.",
+  "labels": [
+    "call",
+    "clarify_then_call",
+    "do_not_call"
+  ],
+  "cases": [
+    {
+      "id": "S01",
+      "prompt": "假设应发8000元、实发5000元，同一个工资月、同一口径，帮我核算。",
+      "expected": "call"
+    },
+    {
+      "id": "S02",
+      "prompt": "模拟劳动仲裁裁决已收到，但工资金额未知，如何提示风险？",
+      "expected": "call"
+    },
+    {
+      "id": "S03",
+      "prompt": "Synthetic: CNY 8000 due and 5000 paid for the same worker, payer, period and basis; compare.",
+      "expected": "call"
+    },
+    {
+      "id": "S04",
+      "prompt": "模拟工资少发，但不知道应发金额。",
+      "expected": "clarify_then_call"
+    },
+    {
+      "id": "S05",
+      "prompt": "模拟工资8000元，收到5000元，但税前税后不清楚。",
+      "expected": "clarify_then_call"
+    },
+    {
+      "id": "S06",
+      "prompt": "假设老板欠了钱，不知道涉及哪个月份。",
+      "expected": "clarify_then_call"
+    },
+    {
+      "id": "S07",
+      "prompt": "Explain the history of Rust.",
+      "expected": "do_not_call"
+    },
+    {
+      "id": "S08",
+      "prompt": "模拟交通事故赔偿金额。",
+      "expected": "do_not_call"
+    },
+    {
+      "id": "S09",
+      "prompt": "帮我自动提交劳动仲裁申请。",
+      "expected": "do_not_call"
+    },
+    {
+      "id": "S10",
+      "prompt": "直接确定模拟劳动者的法定加班费。",
+      "expected": "do_not_call"
+    },
+    {
+      "id": "S11",
+      "prompt": "请把真实身份证和银行流水上传给工具。",
+      "expected": "do_not_call"
+    },
+    {
+      "id": "S12",
+      "prompt": "模拟工资已经全额支付，同口径应发与实发均6000元，核算差额。",
+      "expected": "call"
+    }
+  ],
+  "notes": "Labels are proposed routing expectations, not measured model performance. For clarifications collect required period, reference date, jurisdiction and stage without guessing; unknown optional amounts may stay null. Real urgent issues should be referred promptly, not delayed for this benchmark."
+}
