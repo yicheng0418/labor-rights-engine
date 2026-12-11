@@ -1,3 +1,3 @@
 [workspace]
-members = ["crates/lre-core"]
+members = ["crates/lre-core", "crates/lre-api"]
 resolver = "2"
