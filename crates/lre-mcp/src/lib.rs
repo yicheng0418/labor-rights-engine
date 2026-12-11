@@ -176,7 +176,9 @@ mod tests{
         assert!(r["result"].get("structuredContent").is_none());
     }
     #[test] fn duplicate_argument_rejected(){
-        let raw=format!(r#"{{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{{"name":"{}","arguments":{{"currency":"CNY",{}}}}}}}"#,TOOL,&SAMPLE.trim()[1..]);
+        let raw=call(sample()).to_string().replacen("\"currency\":\"CNY\"", "\"currency\":\"CNY\",\"currency\":\"CNY\"",1);
+        assert!(serde_json::from_str::<Value>(&raw).is_ok());
+        assert_eq!(raw.matches("\"currency\"").count(),2);
         let r=ready().handle(raw.as_bytes()).unwrap();assert_eq!(r["result"]["isError"],true);
     }
     #[test] fn unknown_tool(){
