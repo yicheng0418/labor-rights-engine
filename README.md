@@ -49,3 +49,10 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 - [Unified Rust assessment entry point](crates/lre-core/src/assessment.rs) combines reconciliation, evidence and procedure screening for a single worker/payer/wage period. Reviewed facts remain external attestations; reported facts do not activate reviewed legal branches.
 - [Input/output contract and limitations](docs/assessment-contract-v0.1.md).
 - 41 synthetic tests written (12 new cross-module tests); no claim of real-case legal validity. Public use, licensing, independent legal review, source authentication and serialization are still pending.
+
+## API-001/002 local JSON interface
+
+- [Public JSON contract v1](docs/api-contract-v1.md) and [request](interfaces/schemas/reported-wage-request-v1.json)/[response](interfaces/schemas/reported-wage-response-v1.json) schemas.
+- [Rust API adapter](crates/lre-api/src/lib.rs) accepts only reported data, rejects unknown fields and never grants external callers verified status. The core provides protective procedure screening; reported arithmetic is not verified reconciliation.
+- Run the synthetic example: `cargo run -p lre-api --example assess_json < interfaces/examples/reported-wage-request.json`.
+- 15 new synthetic API tests, 56 total written across the workspace. Core remains dependency-free; adapter uses serde and serde_json. No REST server, MCP, deployment, independent legal validation or formal license yet.
