@@ -56,3 +56,10 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 - [Rust API adapter](crates/lre-api/src/lib.rs) accepts only reported data, rejects unknown fields and never grants external callers verified status. The core provides protective procedure screening; reported arithmetic is not verified reconciliation.
 - Run the synthetic example: `cargo run -p lre-api --example assess_json < interfaces/examples/reported-wage-request.json`.
 - 15 new synthetic API tests, 56 total written across the workspace. Core remains dependency-free; adapter uses serde and serde_json. No REST server, MCP, deployment, independent legal validation or formal license yet.
+
+## API-003/004 local HTTP and contract checks
+
+- [Loopback HTTP adapter](crates/lre-http/src/lib.rs) implements `GET /v1/health` and `POST /v1/assess`, with bounded body reads, fixed errors and no application request persistence. Local research only; do not expose publicly.
+- [OpenAPI 3.1 contract](interfaces/openapi.json) and [contract drift checks](crates/lre-http/tests/contract.rs): compare embedded and standalone schemas and check selected response shape, constants and enum values. These are targeted checks, not a complete JSON Schema validator.
+- Run `cargo run -p lre-http` and use synthetic example requests as documented in [API contract](docs/api-contract-v1.md).
+- 14 HTTP tests plus 5 contract checks; 75 synthetic tests written across the workspace. MCP, public deployment, independent legal review, full schema validation and formal licensing remain pending.
