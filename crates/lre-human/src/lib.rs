@@ -1,6 +1,7 @@
 //! HN-002C synthetic research planner. No employment, payment or assignment decisions.
 #![forbid(unsafe_code)]
 pub mod review;
+pub mod settlement;
 use lre_core::procedure::Date;
 use std::collections::BTreeSet;
 
