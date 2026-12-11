@@ -63,3 +63,9 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 - [OpenAPI 3.1 contract](interfaces/openapi.json) and [contract drift checks](crates/lre-http/tests/contract.rs): compare embedded and standalone schemas and check selected response shape, constants and enum values. These are targeted checks, not a complete JSON Schema validator.
 - Run `cargo run -p lre-http` and use synthetic example requests as documented in [API contract](docs/api-contract-v1.md).
 - 14 HTTP tests plus 5 contract checks; 75 synthetic tests written across the workspace. MCP, public deployment, independent legal review, full schema validation and formal licensing remain pending.
+
+## API-005 local MCP research prototype
+
+- [Local stdio MCP adapter](crates/lre-mcp/src/lib.rs) exposes one tool, `lre_assess_wages`, through the existing untrusted JSON boundary. Supports a limited 2025-11-25 handshake lifecycle, not the 2026-07-28 lifecycle or remote MCP. No external client interoperability has been established.
+- [Setup and limitations](docs/mcp-local-v0.1.md). Build with `cargo build -p lre-mcp`.
+- Corrected Tokio loopback socket type; REST/contract CI passed on commit ca8869416f61c7b121887670e0739aeec2b54d72. 10 new MCP synthetic tests; 85 total written. Latest MCP CI result must be checked independently. Formal licensing, legal validation, public deployment and user trials remain pending.
