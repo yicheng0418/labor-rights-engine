@@ -69,3 +69,10 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 - [Local stdio MCP adapter](crates/lre-mcp/src/lib.rs) exposes one tool, `lre_assess_wages`, through the existing untrusted JSON boundary. Supports a limited 2025-11-25 handshake lifecycle, not the 2026-07-28 lifecycle or remote MCP. No external client interoperability has been established.
 - [Setup and limitations](docs/mcp-local-v0.1.md). Build with `cargo build -p lre-mcp`.
 - Corrected Tokio loopback socket type; REST/contract CI passed on commit ca8869416f61c7b121887670e0739aeec2b54d72. 10 new MCP synthetic tests; 85 total written. Latest MCP CI result must be checked independently. Formal licensing, legal validation, public deployment and user trials remain pending.
+
+## Agent discovery and on-demand integration
+
+- [Agent discovery manifest](interfaces/agent-tool.json) shares a bilingual tool description with MCP `tools/list`. Project-specific metadata, not an official registry listing.
+- [Subprocess integration test](crates/lre-mcp/tests/stdio_process.rs) exercises the compiled binary's discovery and calls. 86 synthetic tests written across the workspace; confirm latest CI separately.
+- [12 proposed model routing scenarios](benchmarks/agent-selection-v0.1.json), not yet evaluated with an AI model.
+- [Integration and remote release gates (Chinese)](docs/agent-integration.zh-CN.md). Local installation and user permission required; no hosted URL, external client certification, or public real-data service.
