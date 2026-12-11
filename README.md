@@ -76,3 +76,9 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 - [Subprocess integration test](crates/lre-mcp/tests/stdio_process.rs) exercises the compiled binary's discovery and calls. 86 synthetic tests written across the workspace; confirm latest CI separately.
 - [12 proposed model routing scenarios](benchmarks/agent-selection-v0.1.json), not yet evaluated with an AI model.
 - [Integration and remote release gates (Chinese)](docs/agent-integration.zh-CN.md). Local installation and user permission required; no hosted URL, external client certification, or public real-data service.
+
+## Gateway pre-release (local only)
+
+- [Authenticated REST gateway](crates/lre-gateway/src/lib.rs) binds only to 127.0.0.1:8766, exposes health, tool discovery and reported wage assessment, reuses lre-api, and adds shared-secret authorization, a global assessment quota and request limits.
+- [Gateway setup and release gates (Chinese)](docs/gateway-preflight.zh-CN.md). No public URL or Remote MCP endpoint; synthetic data only. Do not proxy or expose it to the internet.
+- 12 new synthetic gateway tests; 98 total written across the workspace, subject to latest CI verification. License, independent legal/security review, real model evaluation and hosting decisions remain pending.
