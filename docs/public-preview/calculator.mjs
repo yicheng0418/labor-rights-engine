@@ -17,7 +17,7 @@ export function displayFen(fen){
   const n=Math.abs(fen);
   return (fen<0?"−":"")+Math.floor(n/100)+"."+String(n%100).padStart(2,"0")+" 元";
 }
-if(typeof document!=="undefined"){
+if(typeof document!=="undefined" && document.getElementById("calc")){
   const byId=id=>document.getElementById(id);
   const clear=()=>{byId("result").textContent="输入已改变，请重新计算。";};
   for(const id of ["due","paid","basis"])byId(id).addEventListener("input",clear);
