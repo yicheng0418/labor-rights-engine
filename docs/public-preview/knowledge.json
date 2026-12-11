@@ -1,0 +1,55 @@
+{
+  "title": "LRE 劳动权益公开知识索引",
+  "version": "0.1",
+  "checked_on": "2026-12-11",
+  "status": "research_preview_not_independent_legal_review",
+  "scope": "中国大陆一般劳动争议制度；上海服务入口",
+  "topics": [
+    {
+      "question": "劳动仲裁收费吗？",
+      "summary": "劳动争议调解仲裁法第53条规定仲裁不收费。其他维权成本不一定为零。",
+      "articles": [
+        53
+      ],
+      "source": "https://rsj.sh.gov.cn/tgjfl_17254/20200617/t0035_1388236.html"
+    },
+    {
+      "question": "拖欠工资可以投诉吗？",
+      "summary": "第9条规定符合情形的拖欠或未足额支付劳动报酬等可向劳动行政部门投诉，具体受理范围需核实。",
+      "articles": [
+        9
+      ],
+      "source": "https://rsj.sh.gov.cn/tgjfl_17254/20200617/t0035_1388236.html"
+    },
+    {
+      "question": "老板掌握工资考勤记录怎么办？",
+      "summary": "第6、39条涉及举证责任及仲裁庭要求提供相关证据的程序，不能仅因私下拒绝提供就自动认定责任。",
+      "articles": [
+        6,
+        39
+      ],
+      "source": "https://rsj.sh.gov.cn/tgjfl_17254/20200617/t0035_1388236.html"
+    },
+    {
+      "question": "欠薪仲裁时效怎么算？",
+      "summary": "第27条区分一般时效、存续期间欠薪特殊情形及中断中止。已收到裁决应立即咨询送达及救济期限，不依赖本工具计算截止日。",
+      "articles": [
+        27,
+        48,
+        50
+      ],
+      "source": "https://rsj.sh.gov.cn/tgjfl_17254/20200617/t0035_1388236.html"
+    },
+    {
+      "question": "上海新就业形态劳动者去哪里咨询？",
+      "summary": "上海市政府服务指南列明调解与12333等咨询投诉途径，适用劳动争议程序需核实用工关系。",
+      "source": "https://www.shanghai.gov.cn/nw17239/20260913/37398bbb63ad4fffa64e0b9deb0f6afc.html"
+    }
+  ],
+  "limits": [
+    "不认定法律责任、可获赔金额或法定截止日",
+    "不要提交个人资料",
+    "未获平台官方注册或审核",
+    "引用时优先核对官方法律原文"
+  ]
+}
