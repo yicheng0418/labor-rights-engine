@@ -93,3 +93,8 @@ The dependency-free `lre-core` crate calculates signed wage reconciliation diffe
 - [Chinese static research preview source](docs/public-preview/index.html), [machine-readable knowledge index](docs/public-preview/knowledge.json), and [AI reading index](docs/public-preview/llms.txt). No login, API key, backend or model inference required for local demo. Source only, not a deployed website. Synthetic browser arithmetic is JavaScript, not Rust/WASM. Do not submit real personal data.
 - [Doubao Skill draft](integrations/doubao/SKILL.md): not built, submitted, approved or published on Doubao. Actual AI retrieval and client interoperability remain untested.
 - Eight browser arithmetic unit tests added to CI, in addition to 108 prior Rust tests. See latest CI before claiming pass. Formal licensing, legal/privacy/security review and hosting remain pending.
+
+## Browser-local Rust WASM research preview
+
+- [WASM adapter](crates/lre-wasm/src/lib.rs) reuses lre-api. [WASM demo source](docs/public-preview/wasm-demo.html) has a synthetic fixed period and urgent guidance independent of the calculator. Static fallback remains available without WASM.
+- [Build and worker effort reduction plan](docs/worker-access-wasm.zh-CN.md). 5 new Rust tests (121 total unit/integration tests written) and a compiled WASM Node execution check; latest CI must be verified separately. No real browser/client compatibility or deployed site yet.
