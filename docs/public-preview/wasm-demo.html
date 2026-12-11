@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>LRE 本地 Rust 计算演示</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="wasm-demo.mjs"></script>
+</head>
+<body><main>
+<header><p class="tag">LRE · 研究预览</p><h1>先把工资差额弄明白</h1><p>这是虚构场景的 Rust 浏览器计算演示，不判断真实案件责任或赔偿金额。无需登录或购买 AI 服务。</p><a href="index.html">返回无需 WASM 的基础信息页</a></header>
+<section><h2>如果已经收到仲裁裁决</h2><p>请立即核查送达日期和适用救济期限，不要等待本工具。可通过<a href="https://rsj.sh.gov.cn/tgjfl_17254/20200617/t0035_1388236.html">官方法律原文</a>及当地主管部门咨询。</p></section>
+<section>
+<h2>试试本地计算</h2><p>演示固定为虚构的2026年11月工资期、2026年12月11日参考日期。只输入虚构金额；不要求填写姓名、单位、证件号码、合同或流水。</p>
+<div class="fields">
+<label for="due">假设应发（元）<input id="due" inputmode="decimal" autocomplete="off" value="8000"></label>
+<label for="paid">假设实收（元，可留空）<input id="paid" inputmode="decimal" autocomplete="off" value="5000"></label>
+</div>
+<label class="check"><input type="checkbox" id="basis"> 两个金额属于相同支付主体、期间及税前或税后口径</label>
+<label for="stage">目前处在哪一步？（演示）</label>
+<select id="stage"><option value="unknown">不清楚</option><option value="before_arbitration">尚未仲裁</option><option value="arbitration_pending">仲裁中</option><option value="award_received">已收到裁决</option><option value="effective_instrument_unpaid">生效文书未履行</option></select>
+<p id="urgent" aria-live="polite"></p>
+<button id="calculate" type="button" disabled>计算</button>
+<p id="engine" role="status">正在加载本地 Rust 模块。加载失败时仍可返回基础信息页。</p>
+<output id="result" aria-live="polite">等待计算。</output>
+<p class="muted">WASM 文件从同一静态站点加载，计算输入不发送给服务器；托管商可能记录静态资源访问。当前未独立审核，不处理真实个人数据。</p>
+</section>
+<section><h2>不知道金额也可以先做什么？</h2><p>不用等所有材料齐全才咨询。先保存现有工资约定、实际支付记录和工作记录；缺少的材料可以后续向专业人员咨询。上海人社咨询电话 12333。具体投诉与仲裁适用范围需核实。</p></section>
+</main><footer>免费研究预览 · 非政府网站 · 不保证结果</footer></body></html>
