@@ -1,0 +1,351 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LRE local research API",
+    "version": "0.1.0",
+    "description": "Loopback-only prototype. Reported arithmetic, not verified legal entitlement. Synthetic data only; no production or browser exposure."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8765"
+    }
+  ],
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Check local research service",
+        "responses": {
+          "200": {
+            "description": "Service running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local Host required; Origin forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assess": {
+      "post": {
+        "operationId": "assessReportedWages",
+        "summary": "Reconcile reported wage amounts and return protective review prompts",
+        "description": "Only unverified user reports. Amounts in CNY fen. Request body at most 8192 bytes; caller must use same worker, payer, period and basis. No raw documents or identifiers. An Origin header is forbidden.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportedRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reported result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local Host required; Origin forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Body read timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON content type required; compressed body rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid domain values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service busy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ReportedRequest": {
+        "title": "LRE reported wage request v1",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "jurisdiction",
+          "currency",
+          "period_start",
+          "period_end",
+          "as_of",
+          "stage"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1"
+          },
+          "jurisdiction": {
+            "enum": [
+              "CN-SH",
+              "other",
+              "unknown"
+            ]
+          },
+          "currency": {
+            "const": "CNY"
+          },
+          "period_start": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "format": "date"
+          },
+          "period_end": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "format": "date"
+          },
+          "as_of": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "format": "date"
+          },
+          "stage": {
+            "enum": [
+              "before_arbitration",
+              "arbitration_pending",
+              "award_received",
+              "effective_instrument_unpaid",
+              "unknown"
+            ]
+          },
+          "reported_due_fen": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "reported_paid_fen": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "reported_same_basis": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReportedResponse": {
+        "title": "LRE reported wage response v1",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "engine_version",
+          "status",
+          "currency",
+          "reported_difference_fen",
+          "verified_claim_fen",
+          "legal_determination",
+          "issues",
+          "evidence_to_review",
+          "actions"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1"
+          },
+          "engine_version": {
+            "type": "string"
+          },
+          "status": {
+            "const": "requires_verification"
+          },
+          "currency": {
+            "const": "CNY"
+          },
+          "reported_difference_fen": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -1000000000000,
+            "maximum": 1000000000000
+          },
+          "verified_claim_fen": {
+            "type": "null"
+          },
+          "legal_determination": {
+            "const": false
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "facts_not_independently_verified",
+                "legal_applicability_unreviewed",
+                "deductions_not_assessed",
+                "reported_due_missing",
+                "reported_payment_missing",
+                "same_basis_not_confirmed_by_caller",
+                "jurisdiction_outside_initial_scope_or_unknown"
+              ]
+            }
+          },
+          "evidence_to_review": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "wage_agreement",
+                "payment_records",
+                "deduction_details",
+                "work_records"
+              ]
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "seek_prompt_professional_review",
+                "verify_procedure_applicability",
+                "preserve_claim_and_date_evidence",
+                "verify_jurisdiction_and_filing",
+                "explain_arbitration_fee_free",
+                "explain_oral_application",
+                "review_interruption_suspension",
+                "review_advance_execution_application",
+                "review_award_deadline_immediately",
+                "review_enforcement_of_effective_instrument"
+              ]
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "guidance"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "guidance": {
+            "type": "string"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "version",
+          "mode",
+          "legal_validation"
+        ],
+        "properties": {
+          "status": {
+            "const": "ok"
+          },
+          "service": {
+            "const": "lre-http"
+          },
+          "version": {
+            "type": "string"
+          },
+          "mode": {
+            "const": "local_research"
+          },
+          "legal_validation": {
+            "const": false
+          }
+        }
+      }
+    }
+  }
+}
