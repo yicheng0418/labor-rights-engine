@@ -1,0 +1,340 @@
+{
+  "schema_version": "0.1",
+  "status": "synthetic_only_not_real_people",
+  "as_of": "2026-12-11",
+  "note": "Evidence IDs are synthetic placeholders; no real assessment, assignment or authorization. All profiles use proposed research scope.",
+  "profiles": [
+    {
+      "profile_id": "SYN-STUDENT-A",
+      "role": "student",
+      "willing_task_types": [
+        "TRAIN",
+        "SOURCE",
+        "CASE"
+      ],
+      "available_minutes_this_week": 240,
+      "skills": [
+        {
+          "skill_id": "PRIVACY",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "demonstrated",
+          "evidence_refs": [
+            "P-A-1",
+            "P-A-2"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        },
+        {
+          "skill_id": "SOURCE",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "demonstrated",
+          "evidence_refs": [
+            "S-A-1",
+            "S-A-2"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        },
+        {
+          "skill_id": "TRACE",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "demonstrated",
+          "evidence_refs": [
+            "T-A-1",
+            "T-A-2"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        },
+        {
+          "skill_id": "CASE",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "learning",
+          "evidence_refs": [],
+          "reviewed_on": null,
+          "review_due_on": null,
+          "reviewer_ref": null
+        }
+      ]
+    },
+    {
+      "profile_id": "SYN-STUDENT-B",
+      "role": "student",
+      "willing_task_types": [
+        "TRAIN",
+        "CASE",
+        "COUNTER"
+      ],
+      "available_minutes_this_week": 120,
+      "skills": [
+        {
+          "skill_id": "PRIVACY",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "demonstrated",
+          "evidence_refs": [
+            "P-B-1",
+            "P-B-2"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        },
+        {
+          "skill_id": "CASE",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "supported",
+          "evidence_refs": [
+            "C-B-1"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        },
+        {
+          "skill_id": "TRACE",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "supported",
+          "evidence_refs": [
+            "T-B-1"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        },
+        {
+          "skill_id": "COUNTER",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "learning",
+          "evidence_refs": [],
+          "reviewed_on": null,
+          "review_due_on": null,
+          "reviewer_ref": null
+        }
+      ]
+    },
+    {
+      "profile_id": "SYN-STUDENT-C",
+      "role": "student",
+      "willing_task_types": [
+        "TRAIN",
+        "RULE",
+        "PEER"
+      ],
+      "available_minutes_this_week": 240,
+      "skills": [
+        {
+          "skill_id": "PRIVACY",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "demonstrated",
+          "evidence_refs": [
+            "P-C-1",
+            "P-C-2"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        },
+        {
+          "skill_id": "RULE",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "demonstrated",
+          "evidence_refs": [
+            "R-C-1",
+            "R-C-2"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        },
+        {
+          "skill_id": "SOURCE",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "demonstrated",
+          "evidence_refs": [
+            "S-C-1",
+            "S-C-2"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        },
+        {
+          "skill_id": "TRACE",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "demonstrated",
+          "evidence_refs": [
+            "T-C-1",
+            "T-C-2"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        },
+        {
+          "skill_id": "PEER",
+          "scope": {
+            "jurisdiction": "CN-SH",
+            "topic": "wage_research",
+            "task_spec_version": "0.1"
+          },
+          "status": "demonstrated",
+          "evidence_refs": [
+            "V-C-1",
+            "V-C-2"
+          ],
+          "reviewed_on": "2026-12-11",
+          "review_due_on": "2027-03-11",
+          "reviewer_ref": "SYN-MENTOR"
+        }
+      ]
+    },
+    {
+      "profile_id": "SYN-STUDENT-D",
+      "role": "student",
+      "willing_task_types": [
+        "TRAIN",
+        "SOURCE"
+      ],
+      "available_minutes_this_week": 240,
+      "skills": []
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "B01",
+      "profile": "SYN-STUDENT-A",
+      "task": "SOURCE",
+      "assumptions": "all other gates satisfied",
+      "expected": "candidate_for_research_only"
+    },
+    {
+      "id": "B02",
+      "profile": "SYN-STUDENT-B",
+      "task": "CASE",
+      "assumptions": "mentor capacity missing",
+      "expected": "pending_mentor_support"
+    },
+    {
+      "id": "B03",
+      "profile": "SYN-STUDENT-B",
+      "task": "CASE",
+      "assumptions": "mentor and paid time confirmed; all other gates satisfied",
+      "expected": "candidate_supervised"
+    },
+    {
+      "id": "B04",
+      "profile": "SYN-STUDENT-D",
+      "task": "TRAIN",
+      "assumptions": "synthetic materials, paid budget and mentor confirmed",
+      "expected": "candidate_for_paid_training"
+    },
+    {
+      "id": "B05",
+      "profile": "SYN-STUDENT-D",
+      "task": "SOURCE",
+      "assumptions": "no skill observations",
+      "expected": "offer_paid_training_not_global_rejection"
+    },
+    {
+      "id": "B06",
+      "profile": "SYN-STUDENT-C",
+      "task": "PEER",
+      "assumptions": "reviewing own draft",
+      "expected": "blocked_self_review"
+    },
+    {
+      "id": "B07",
+      "profile": "SYN-STUDENT-C",
+      "task": "LEGAL",
+      "assumptions": "student role only",
+      "expected": "blocked_role"
+    },
+    {
+      "id": "B08",
+      "profile": "SYN-STUDENT-A",
+      "task": "SOURCE",
+      "assumptions": "jurisdiction CN-other",
+      "expected": "pending_scope_review"
+    },
+    {
+      "id": "B09",
+      "profile": "SYN-STUDENT-A",
+      "task": "SOURCE",
+      "assumptions": "review date expired",
+      "expected": "pending_skill_review"
+    },
+    {
+      "id": "B10",
+      "profile": "SYN-STUDENT-C",
+      "task": "RULE",
+      "assumptions": "person declines",
+      "expected": "not_assigned_no_penalty"
+    },
+    {
+      "id": "B11",
+      "profile": "SYN-STUDENT-A",
+      "task": "SOURCE",
+      "assumptions": "budget not authorized",
+      "expected": "blocked_budget"
+    },
+    {
+      "id": "B12",
+      "profile": "SYN-STUDENT-C",
+      "task": "RULE",
+      "assumptions": "student disputes a skill observation",
+      "expected": "pending_independent_review_no_pay_change"
+    }
+  ]
+}
