@@ -1,7 +1,7 @@
 //! Loopback-only research HTTP adapter. Not production-ready.
 #![forbid(unsafe_code)]
 use axum::{
-    body::{to_bytes, Body},
+    body::to_bytes,
     extract::{Request, State},
     http::{header, HeaderValue, StatusCode},
     middleware::{self, Next},
@@ -100,13 +100,14 @@ pub fn router() -> Router {
 
 /// Fixed IPv4 loopback address; no public-bind option.
 pub async fn run() -> std::io::Result<()> {
-    let listener=tokio::net::TcpListener::bind(([127,0,0,1],PORT)).await?;
+    let listener=tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST,PORT)).await?;
     axum::serve(listener,router()).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::body::Body;
     use axum::http::{Method, Request as HttpRequest};
     use tower::ServiceExt;
     use serde_json::Value;
@@ -191,7 +192,7 @@ mod tests {
     }
     #[tokio::test] async fn actual_loopback_http(){
         use tokio::io::{AsyncReadExt,AsyncWriteExt};
-        let listener=tokio::net::TcpListener::bind(([127,0,0,1],0)).await.unwrap();
+        let listener=tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST,0)).await.unwrap();
         let addr=listener.local_addr().unwrap();
         let task=tokio::spawn(async move {axum::serve(listener,router()).await.unwrap()});
         let result=tokio::time::timeout(Duration::from_secs(5),async {
