@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="description" content="LRE劳动权益研究：欠薪、工资差额、证据准备、劳动仲裁官方法律来源及本地算术演示。">
+<title>LRE 劳动权益助手 · 免费研究预览</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="calculator.mjs"></script>
+</head>
+<body>
+<main>
+<header><p class="tag">LRE · 公益研究预览</p><h1>工资少发了？先把账算清楚。</h1><p>无需登录、无需 AI 会员、无需 API Key 的基础知识与算术演示。当前并非正式法律服务，计算器请使用虚构金额。独立法律、安全及隐私审核尚未完成。</p></header>
+<section aria-labelledby="calc"><h2 id="calc">工资差额 · 本地演示</h2>
+<p>仅计算同一劳动者、支付方、期间和税前或税后口径下的陈述金额之差，不判断欠薪责任、扣款合法性或可获赔金额。</p>
+<div class="fields">
+<label for="due">假设应发金额（元）<input id="due" inputmode="decimal" autocomplete="off" value="8000"></label>
+<label for="paid">假设实收金额（元）<input id="paid" inputmode="decimal" autocomplete="off" value="5000"></label>
+</div>
+<label class="check"><input id="basis" type="checkbox"> 两个金额属于相同支付主体、期间及核算口径</label>
+<button id="calculate" type="button">计算差额</button>
+<output id="result" aria-live="polite">请确认口径后计算。</output>
+<p class="muted">缺失金额不等于零。此演示在浏览器运行，不发送输入、不保存记录、不调用模型。静态托管商仍可能记录页面访问；不要在页面、聊天或仓库提交个人资料。</p>
+</section>
+<section><h2>欠薪问题：可以先准备哪些材料？</h2>
+<ul><li>工资约定、劳动合同或用工关系材料。</li><li>工资单、实际支付记录、扣款项目及理由。</li><li>考勤、排班、工作安排及沟通记录；保留原件，不伪造、不篡改。</li></ul>
+<p>对自己提出的主张通常需要举证；与争议有关且由用人单位掌握的证据，法律另有举证责任安排。是否适用需结合案件核查（《劳动争议调解仲裁法》第6、39条）。</p>
+</section>
+<section><h2>劳动仲裁收费吗？还有哪些救济途径？</h2>
+<p>《劳动争议调解仲裁法》第53条规定仲裁不收费；第9条规定符合情形的欠薪等问题可向劳动行政部门投诉。第5条规定调解、仲裁和诉讼的基本衔接。具体受理范围、管辖及程序请向当地主管部门核实。</p>
+<p>一般仲裁时效与劳动关系存续期间拖欠劳动报酬的特殊规则不同（第27条），还需核查中断、中止等情形。若已收到裁决，请立即核查送达日期及救济期限；不要等待本工具。生效文书未履行时，可咨询执行救济（第51条）。</p>
+<p>上海劳动者可通过人社部门 12333 咨询；新就业形态劳动者是否适用劳动争议程序需核实具体用工关系。</p>
+</section>
+<section><h2>法律原文与官方入口</h2>
+<ul><li><a href="https://rsj.sh.gov.cn/tgjfl_17254/20200617/t0035_1388236.html">劳动争议调解仲裁法（上海人社局）</a></li>
+<li><a href="https://chinajob.mohrss.gov.cn/h5/c/2022-07-15/356212.shtml">劳动争议调解仲裁法（中国就业网）</a></li>
+<li><a href="https://www.shanghai.gov.cn/nw17239/20260913/37398bbb63ad4fffa64e0b9deb0f6afc.html">上海新就业形态劳动者服务指南</a></li></ul>
+<p>核对日期：2026-12-11。以上为官方来源索引和一般信息，非独立专业法律审核结论。</p>
+</section>
+<section><h2>供 AI 查阅</h2><p>公开资料与算术演示不等于已注册 AI 工具；平台是否检索、引用或执行 LRE 由其能力、权限与审核决定。<a href="knowledge.json">结构化中文知识索引</a> · <a href="llms.txt">AI 阅读说明</a> · <a href="https://github.com/yicheng0418/labor-rights-engine">研究仓库</a>。</p></section>
+</main>
+<footer>基础资料与演示不收费 · 不提供胜诉保证 · 非政府网站</footer>
+</body>
+</html>
