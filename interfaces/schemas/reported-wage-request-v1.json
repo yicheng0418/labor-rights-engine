@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LRE reported wage request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "jurisdiction",
+    "currency",
+    "period_start",
+    "period_end",
+    "as_of",
+    "stage"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "jurisdiction": {
+      "enum": [
+        "CN-SH",
+        "other",
+        "unknown"
+      ]
+    },
+    "currency": {
+      "const": "CNY"
+    },
+    "period_start": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "format": "date"
+    },
+    "period_end": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "format": "date"
+    },
+    "as_of": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "format": "date"
+    },
+    "stage": {
+      "enum": [
+        "before_arbitration",
+        "arbitration_pending",
+        "award_received",
+        "effective_instrument_unpaid",
+        "unknown"
+      ]
+    },
+    "reported_due_fen": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "reported_paid_fen": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "reported_same_basis": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    }
+  }
+}
