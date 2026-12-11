@@ -1,0 +1,11 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {difference,parseYuan,displayFen} from "./calculator.mjs";
+test("reported difference",()=>assert.equal(difference("8000","5000",true),300000));
+test("exact fen",()=>assert.equal(difference("0.30","0.10",true),20));
+test("unknown not zero",()=>assert.equal(difference("8000","",true),null));
+test("explicit zero",()=>assert.equal(difference("8000","0",true),800000));
+test("basis required",()=>assert.equal(difference("8000","5000",false),null));
+test("signed",()=>assert.equal(difference("1","2",true),-100));
+test("invalid",()=>{for(const s of ["-1","0.001","1e2","Infinity","10000000001"])assert.throws(()=>parseYuan(s));});
+test("display",()=>assert.equal(displayFen(-101),"−1.01 元"));
