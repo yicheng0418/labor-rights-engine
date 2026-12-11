@@ -1,0 +1,28 @@
+{
+  "name": "LRE",
+  "version": "0.1.0",
+  "status": "local_research_only",
+  "repository": "https://github.com/yicheng0418/labor-rights-engine",
+  "tool": {
+    "name": "lre_assess_wages",
+    "description": "Research-only wage discrepancy screening for synthetic data (欠薪、工资克扣、劳动报酬差额、仲裁救济提示). Select when a synthetic scenario concerns reported wage amounts versus payment, missing payment records, or a received labor arbitration decision. Amounts are CNY fen. Confirm common worker, payer, period and gross/net basis; never guess unknown amounts. No personal data, automatic legal entitlement, liability or deadline determination. Real-case use awaits legal, privacy and security review.",
+    "input_schema": "interfaces/schemas/reported-wage-request-v1.json",
+    "output_schema": "interfaces/schemas/reported-wage-response-v1.json",
+    "read_only": true
+  },
+  "transport": {
+    "type": "stdio",
+    "protocol_version": "2025-11-25",
+    "build": "cargo build -p lre-mcp",
+    "executable": "target/debug/lre-mcp",
+    "windows_executable": "target/debug/lre-mcp.exe",
+    "remote_url": null
+  },
+  "discovery": {
+    "requires_host_configuration": true,
+    "requires_user_permission": true,
+    "registry_status": "not_published",
+    "selection_control": "host_and_model",
+    "availability": "local_process_only"
+  }
+}
