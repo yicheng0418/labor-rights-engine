@@ -1,0 +1,186 @@
+{
+  "schema_version": "0.1",
+  "status": "synthetic_examples_only",
+  "currency": "CNY",
+  "note": "Illustrative rates and reservations, not assignments or actual payments. IDs describe examples, not personal records.",
+  "tasks": [
+    {
+      "id": "HN-DEMO-001",
+      "version": "0.1",
+      "status": "example_not_authorized",
+      "type": "TRAIN",
+      "work_package": "HN-002A",
+      "depends_on": [],
+      "material_scope": "public_authorized_or_synthetic_only",
+      "inputs": [
+        "existing official-case development samples",
+        "HN-002A protocol"
+      ],
+      "deliverables": [
+        "practice record",
+        "uncertainty log"
+      ],
+      "acceptance": [
+        "distinguish reported facts and decisions",
+        "identify unknown actual receipt"
+      ],
+      "excluded": [
+        "real_client_data",
+        "individual_legal_advice",
+        "legal_publication_approval"
+      ],
+      "estimated_minutes": 90,
+      "proposed_authorized_minutes": 90,
+      "illustrative_rate_fen_per_hour": 6000,
+      "illustrative_reserve_fen": 9000,
+      "reviewer_role": "mentor",
+      "payment_terms_status": "not_agreed",
+      "rework": "separate_paid_time_authorization; preserve accrued obligations",
+      "dispute": "human_review; no_automatic_deduction"
+    },
+    {
+      "id": "HN-DEMO-002",
+      "version": "0.1",
+      "status": "example_not_authorized",
+      "type": "SOURCE",
+      "work_package": "HN-002A",
+      "depends_on": [
+        "HN-DEMO-001"
+      ],
+      "material_scope": "public_authorized_or_synthetic_only",
+      "inputs": [
+        "draft rule CN-EV-01",
+        "official source link from existing catalog"
+      ],
+      "deliverables": [
+        "article/version/source record",
+        "scope and exception notes"
+      ],
+      "acceptance": [
+        "official source accessible or marked unknown",
+        "exact article and effective date checked"
+      ],
+      "excluded": [
+        "real_client_data",
+        "individual_legal_advice",
+        "legal_publication_approval"
+      ],
+      "estimated_minutes": 45,
+      "proposed_authorized_minutes": 45,
+      "illustrative_rate_fen_per_hour": 6000,
+      "illustrative_reserve_fen": 4500,
+      "reviewer_role": "independent_peer",
+      "payment_terms_status": "not_agreed",
+      "rework": "separate_paid_time_authorization; preserve accrued obligations",
+      "dispute": "human_review; no_automatic_deduction"
+    },
+    {
+      "id": "HN-DEMO-003",
+      "version": "0.1",
+      "status": "example_not_authorized",
+      "type": "CASE",
+      "work_package": "HN-002A",
+      "depends_on": [
+        "HN-DEMO-001"
+      ],
+      "material_scope": "public_authorized_or_synthetic_only",
+      "inputs": [
+        "CN-0001 existing development summary and original official publication"
+      ],
+      "deliverables": [
+        "structured case summary",
+        "missing-input list"
+      ],
+      "acceptance": [
+        "fact and outcome separate",
+        "no invented amount or receipt",
+        "source trace"
+      ],
+      "excluded": [
+        "real_client_data",
+        "individual_legal_advice",
+        "legal_publication_approval"
+      ],
+      "estimated_minutes": 60,
+      "proposed_authorized_minutes": 60,
+      "illustrative_rate_fen_per_hour": 6000,
+      "illustrative_reserve_fen": 6000,
+      "reviewer_role": "independent_peer",
+      "payment_terms_status": "not_agreed",
+      "rework": "separate_paid_time_authorization; preserve accrued obligations",
+      "dispute": "human_review; no_automatic_deduction"
+    },
+    {
+      "id": "HN-DEMO-004",
+      "version": "0.1",
+      "status": "example_not_authorized",
+      "type": "RULE",
+      "work_package": "HN-002A",
+      "depends_on": [
+        "HN-DEMO-002",
+        "HN-DEMO-003"
+      ],
+      "material_scope": "public_authorized_or_synthetic_only",
+      "inputs": [
+        "source and case outputs"
+      ],
+      "deliverables": [
+        "draft LCU with conditions and exceptions",
+        "positive, negative and unknown scenarios"
+      ],
+      "acceptance": [
+        "no legal approval claim",
+        "missing facts lead to abstention",
+        "source trace"
+      ],
+      "excluded": [
+        "real_client_data",
+        "individual_legal_advice",
+        "legal_publication_approval"
+      ],
+      "estimated_minutes": 90,
+      "proposed_authorized_minutes": 90,
+      "illustrative_rate_fen_per_hour": 6000,
+      "illustrative_reserve_fen": 9000,
+      "reviewer_role": "independent_peer",
+      "payment_terms_status": "not_agreed",
+      "rework": "separate_paid_time_authorization; preserve accrued obligations",
+      "dispute": "human_review; no_automatic_deduction"
+    },
+    {
+      "id": "HN-DEMO-005",
+      "version": "0.1",
+      "status": "example_not_authorized",
+      "type": "PEER",
+      "work_package": "HN-002A",
+      "depends_on": [
+        "HN-DEMO-004"
+      ],
+      "material_scope": "public_authorized_or_synthetic_only",
+      "inputs": [
+        "draft LCU and source records"
+      ],
+      "deliverables": [
+        "independent correction log"
+      ],
+      "acceptance": [
+        "different author and reviewer",
+        "concrete reasons for each change",
+        "no final legal approval"
+      ],
+      "excluded": [
+        "real_client_data",
+        "individual_legal_advice",
+        "legal_publication_approval"
+      ],
+      "estimated_minutes": 30,
+      "proposed_authorized_minutes": 30,
+      "illustrative_rate_fen_per_hour": 6000,
+      "illustrative_reserve_fen": 3000,
+      "reviewer_role": "independent_peer",
+      "payment_terms_status": "not_agreed",
+      "rework": "separate_paid_time_authorization; preserve accrued obligations",
+      "dispute": "human_review; no_automatic_deduction"
+    }
+  ]
+}
