@@ -1,5 +1,6 @@
-//! Authenticated loopback REST pre-release gateway. Not a Remote MCP server.
+//! Authenticated loopback REST and modern MCP HTTP pre-release gateway.
 #![forbid(unsafe_code)]
+mod modern;
 use axum::{
     body::to_bytes, extract::{Request, State},
     http::{header, HeaderValue, StatusCode},
@@ -76,7 +77,7 @@ async fn protect(State(s):State<Arc<Gateway>>,req:Request,next:Next)->Response{
     res
 }
 async fn health()->impl IntoResponse{
-    Json(json!({"status":"ok","mode":"local_research_only","remote_mcp":false,
+    Json(json!({"status":"ok","mode":"local_research_only","remote_mcp":false,"local_mcp_http":true,
         "legal_validation":false,"version":env!("CARGO_PKG_VERSION")}))
 }
 async fn tools()->impl IntoResponse{
@@ -140,7 +141,7 @@ pub fn router(token:&str)->Result<Router,&'static str>{
         budget:Mutex::new(Budget{start:Instant::now(),used:0}),
         slots:Arc::new(Semaphore::new(16))});
     Ok(Router::new().route("/v1/health",get(health)).route("/v1/tools",get(tools))
-        .route("/v1/assess",post(assess)).fallback(not_found)
+        .route("/v1/assess",post(assess)).route("/mcp",post(modern::endpoint)).fallback(not_found)
         .method_not_allowed_fallback(wrong_method).with_state(state.clone())
         .layer(middleware::from_fn_with_state(state,protect)))
 }
