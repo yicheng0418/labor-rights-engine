@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 pub mod review;
 pub mod settlement;
+pub mod lcu;
 use lre_core::procedure::Date;
 use std::collections::BTreeSet;
 
