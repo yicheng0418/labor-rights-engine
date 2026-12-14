@@ -3,6 +3,7 @@
 pub mod evidence;
 pub mod procedure;
 pub mod assessment;
+pub mod shield;
 use std::collections::BTreeSet;
 
 /// All amounts in CNY fen; one input covers one worker, payer and pay period.
