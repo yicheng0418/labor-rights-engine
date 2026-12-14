@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 const root=resolve("docs/public-preview/pkg");
-const {default:init,assess_reported_json,demo_shield_json}=await import(pathToFileURL(resolve(root,"lre_wasm.mjs")).href);
+const {default:init,assess_reported_json,demo_shield_json,demo_shield_chinese_json}=await import(pathToFileURL(resolve(root,"lre_wasm.mjs")).href);
 await init({module_or_path:readFileSync(resolve(root,"lre_wasm_bg.wasm"))});
 const sample=JSON.parse(readFileSync("interfaces/examples/reported-wage-request.json","utf8"));
 const assess=v=>JSON.parse(assess_reported_json(JSON.stringify(v)));
@@ -33,3 +33,14 @@ assert.equal(demo({...fixture,scenario:"partial_refund"}).report.hypothetical.re
 assert.equal(demo({...fixture,mode:"real"}).ok,false);
 assert.equal(demo({...fixture,verified:true}).ok,false);
 console.log("Compiled WASM Shield: five fictional boundary scenarios passed");
+
+const chinese=v=>JSON.parse(demo_shield_chinese_json(JSON.stringify(v)));
+for(const scenario of ["deadline_conflict","missing_evidence","partial_refund","feasible_task","uncertain_task"]){
+  const r=chinese({...fixture,scenario});
+  assert.equal(r.ok,true);assert.equal(r.report.synthetic_only,true);
+  assert.ok(r.report.text.includes("未认定违法"));
+}
+assert.ok(chinese({...fixture,scenario:"missing_evidence"}).report.text.includes("经济有效时薪：待核实（不是零）"));
+assert.ok(chinese({...fixture,scenario:"partial_refund"}).report.text.includes("批准退款尚未匹配：30.00元"));
+assert.equal(chinese({...fixture,mode:"real"}).ok,false);
+console.log("Compiled WASM Chinese reports: five scenarios plus unknown/refund/real-mode checks passed");
