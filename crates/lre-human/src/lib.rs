@@ -3,6 +3,7 @@
 pub mod review;
 pub mod settlement;
 pub mod lcu;
+pub mod investigation;
 use lre_core::procedure::Date;
 use std::collections::BTreeSet;
 
