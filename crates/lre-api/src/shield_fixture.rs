@@ -29,7 +29,7 @@ pub struct Response{
 fn d(day:u8)->Date{Date::new(2026,12,day).expect("fixed synthetic date")}
 fn c()->s::Confirmation{s::Confirmation::Confirmed{source:"fixed-synthetic-fixture".into()}}
 fn yes()->p::Fact{p::Fact::Yes{source:"fixed-synthetic-fixture".into()}}
-fn fixture(scenario:Scenario)->w::Input{
+pub(crate) fn fixture(scenario:Scenario)->w::Input{
     let scope=s::Scope{ledger_id:"fixture-ledger".into(),worker_id:"fixture-worker".into(),payer_id:"fixture-payer".into(),
         period_start:d(1),period_end:d(7),cycle_id:"fixture-week".into(),jurisdiction:"SYNTHETIC".into(),
         rule_version:Some("fixture-pay-v1".into()),currency:s::Currency::Cny,basis:s::Basis::Net};
@@ -77,7 +77,11 @@ pub fn evaluate_json(bytes:&[u8])->Result<Response,Error>{
     let r:Request=serde_json::from_slice(bytes).map_err(|_|Error::InvalidJsonOrShape)?;
     if r.schema_version!="1"{return Err(Error::UnsupportedVersion);}
     if r.mode!="synthetic_fixture"{return Err(Error::SyntheticModeRequired);}
-    let report=w::audit(&fixture(r.scenario)).map_err(|_|Error::FixtureFailure)?;
+    evaluate_fixture(r.scenario,&fixture(r.scenario))
+}
+/// Internal-only adapter for generated fictional research cases.
+pub(crate) fn evaluate_fixture(scenario:Scenario,input:&w::Input)->Result<Response,Error>{
+    let report=w::audit(input).map_err(|_|Error::FixtureFailure)?;
     let l=&report.penalties.ledger;
     let line=report.penalties.lines.first().ok_or(Error::FixtureFailure)?;
     let batch=report.batches.first().ok_or(Error::FixtureFailure)?;
@@ -93,7 +97,7 @@ pub fn evaluate_json(bytes:&[u8])->Result<Response,Error>{
     let hourly=l.effective_hourly.as_ref().map(|h|i64::try_from(h.numerator.div_euclid(i128::from(h.denominator)))).transpose().map_err(|_|Error::FixtureFailure)?;
     let mut review_actions:Vec<_>=report.requests.iter().map(|x|action(x.action)).collect();
     review_actions.sort_unstable();review_actions.dedup();
-    Ok(Response{schema_version:"1",engine_version:env!("CARGO_PKG_VERSION"),status:"synthetic_research_only",scenario:r.scenario,
+    Ok(Response{schema_version:"1",engine_version:env!("CARGO_PKG_VERSION"),status:"synthetic_research_only",scenario,
         currency:"CNY",synthetic_only:true,legal_determination:false,verified_claim_fen:None,
         hypothetical:Money{dispatch_fen:l.dispatch.reviewed_fen,actual_deduction_fen:l.actual_deductions.reviewed_fen,
             received_fen:l.receipts.reviewed_fen,conditional_due_fen:l.reviewed_net_due_fen,
