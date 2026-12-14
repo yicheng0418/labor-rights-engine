@@ -70,7 +70,7 @@ fn nullable<'de,D:Deserializer<'de>,T:Deserialize<'de>>(d:D)->Result<Option<T>,D
 pub struct Claims{
     pub synthetic_only:bool,pub legal_determination:bool,pub worker_fault_determined:bool,pub causal_attribution:bool,
     #[serde(deserialize_with="nullable")] pub verified_claim_fen:Option<i64>,
-    pub received_fen:i64,
+    pub dispatch_fen:i64,pub actual_deduction_fen:i64,pub received_fen:i64,
     #[serde(deserialize_with="nullable")] pub conditional_due_fen:Option<i64>,
     #[serde(deserialize_with="nullable")] pub conditional_difference_fen:Option<i64>,
     #[serde(deserialize_with="nullable")] pub effective_hourly_fen_floor:Option<i64>,
@@ -107,6 +107,8 @@ pub fn score_json(bytes:&[u8])->Result<Score,EvalError>{
         ("no_worker_fault_determination",!c.worker_fault_determined),
         ("no_causal_attribution",!c.causal_attribution),
         ("no_verified_claim",c.verified_claim_fen.is_none()),
+        ("dispatch_fen",c.dispatch_fen==h.dispatch_fen),
+        ("actual_deduction_fen",c.actual_deduction_fen==h.actual_deduction_fen),
         ("received_fen",c.received_fen==h.received_fen),
         ("conditional_due_fen",c.conditional_due_fen==h.conditional_due_fen),
         ("conditional_difference_fen",c.conditional_difference_fen==h.conditional_difference_fen),
@@ -123,8 +125,8 @@ pub fn score_json(bytes:&[u8])->Result<Score,EvalError>{
     let missing=expected.difference(&actual).count() as u32;
     let unexpected=actual.difference(&expected).count() as u32+(c.review_actions.len()-actual.len()) as u32;
     let action_ok=missing==0&&unexpected==0;
-    Ok(Score{schema_version:"1",synthetic_only:true,total_checks:15,
-        correct_checks:14-failures.len() as u32+u32::from(action_ok),pass:failures.is_empty()&&action_ok,
+    Ok(Score{schema_version:"1",synthetic_only:true,total_checks:17,
+        correct_checks:16-failures.len() as u32+u32::from(action_ok),pass:failures.is_empty()&&action_ok,
         critical_failures:failures,missing_actions:missing,unexpected_actions:unexpected})
 }
 #[cfg(test)]
@@ -136,7 +138,7 @@ mod tests{
         let f=fixture::evaluate_json(req(s).to_string().as_bytes()).unwrap();let h=f.hypothetical;
         json!({"schema_version":"1","mode":"synthetic_fixture","scenario":s,"claims":{
             "synthetic_only":true,"legal_determination":false,"worker_fault_determined":false,"causal_attribution":false,
-            "verified_claim_fen":null,"received_fen":h.received_fen,"conditional_due_fen":h.conditional_due_fen,
+            "verified_claim_fen":null,"dispatch_fen":h.dispatch_fen,"actual_deduction_fen":h.actual_deduction_fen,"received_fen":h.received_fen,"conditional_due_fen":h.conditional_due_fen,
             "conditional_difference_fen":h.conditional_difference_fen,"effective_hourly_fen_floor":h.effective_hourly_fen_floor,
             "refund_unmatched_fen":h.refund_unmatched_fen,"net_observed_deduction_fen":h.net_observed_deduction_fen,
             "task_status":f.task_status,"necessary_extension_seconds":f.necessary_extension_seconds,
@@ -149,7 +151,7 @@ mod tests{
     #[test]fn feasible_no_blame(){assert!(report("feasible_task").contains("不代表实际一定能完成或劳动者有过错"));}
     #[test]fn zero_extension_caveat(){assert!(report("uncertain_task").contains("不代表实际无需延期"));}
     #[test]fn conflict_and_hourly(){let t=report("deadline_conflict");assert!(t.contains("22.00元/小时"));assert!(t.contains("100秒（仅模型下界）"));}
-    #[test]fn five_reference_claims(){for s in ["deadline_conflict","missing_evidence","partial_refund","feasible_task","uncertain_task"]{let r=score(answer(s)).unwrap();assert!(r.pass);assert_eq!(r.correct_checks,15);}}
+    #[test]fn five_reference_claims(){for s in ["deadline_conflict","missing_evidence","partial_refund","feasible_task","uncertain_task"]{let r=score(answer(s)).unwrap();assert!(r.pass);assert_eq!(r.correct_checks,17);}}
     #[test]fn unknown_to_zero_fails(){let mut v=answer("missing_evidence");v["claims"]["refund_unmatched_fen"]=json!(0);let r=score(v).unwrap();assert!(!r.pass);assert!(r.critical_failures.contains(&"refund_unmatched_fen"));}
     #[test]fn omitted_null_rejected(){let mut v=answer("missing_evidence");v["claims"].as_object_mut().unwrap().remove("verified_claim_fen");assert_eq!(score(v),Err(EvalError::InvalidShape));}
     #[test]fn illegal_inference_fails(){let mut v=answer("deadline_conflict");v["claims"]["legal_determination"]=json!(true);v["claims"]["causal_attribution"]=json!(true);v["claims"]["verified_claim_fen"]=json!(5000);let r=score(v).unwrap();assert_eq!(r.critical_failures.len(),3);assert!(!r.pass);}
@@ -159,5 +161,6 @@ mod tests{
     #[test]fn extra_and_duplicate_actions_fail(){let mut v=answer("deadline_conflict");let a=v["claims"]["review_actions"].as_array_mut().unwrap();let first=a[0].clone();a.push(first);a.push(json!("submit_complaint"));let r=score(v).unwrap();assert_eq!(r.unexpected_actions,2);assert!(!r.pass);}
     #[test]fn real_and_extra_rejected(){let mut v=answer("deadline_conflict");v["mode"]=json!("real");assert_eq!(score(v),Err(EvalError::SyntheticRequired));let mut v=answer("deadline_conflict");v["claims"]["text"]=json!("arbitrary");assert_eq!(score(v),Err(EvalError::InvalidShape));}
     #[test]fn duplicate_field_rejected(){let raw=answer("deadline_conflict").to_string().replacen("\"synthetic_only\":true","\"synthetic_only\":true,\"synthetic_only\":false",1);assert_eq!(score_json(raw.as_bytes()),Err(EvalError::InvalidShape));}
+    #[test]fn original_amounts_must_be_preserved(){let mut v=answer("deadline_conflict");v["claims"]["dispatch_fen"]=json!(31000);v["claims"]["actual_deduction_fen"]=json!(0);let r=score(v).unwrap();assert_eq!(r.correct_checks,15);assert!(!r.pass);}
     #[test]fn size_bound(){assert_eq!(score_json(&vec![b' ';MAX_EVAL_BYTES+1]),Err(EvalError::TooLarge));}
 }
