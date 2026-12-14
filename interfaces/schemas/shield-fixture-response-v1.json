@@ -1,0 +1,144 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "engine_version",
+    "status",
+    "scenario",
+    "currency",
+    "synthetic_only",
+    "legal_determination",
+    "verified_claim_fen",
+    "hypothetical",
+    "task_status",
+    "necessary_extension_seconds",
+    "linked_penalty_lead",
+    "review_actions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "engine_version": {
+      "type": "string"
+    },
+    "status": {
+      "const": "synthetic_research_only"
+    },
+    "scenario": {
+      "enum": [
+        "deadline_conflict",
+        "missing_evidence",
+        "partial_refund",
+        "feasible_task",
+        "uncertain_task"
+      ]
+    },
+    "currency": {
+      "const": "CNY"
+    },
+    "synthetic_only": {
+      "const": true
+    },
+    "legal_determination": {
+      "const": false
+    },
+    "verified_claim_fen": {
+      "type": "null"
+    },
+    "hypothetical": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dispatch_fen",
+        "actual_deduction_fen",
+        "received_fen",
+        "conditional_due_fen",
+        "conditional_difference_fen",
+        "effective_hourly_fen_floor",
+        "refund_unmatched_fen",
+        "net_observed_deduction_fen"
+      ],
+      "properties": {
+        "dispatch_fen": {
+          "type": "integer"
+        },
+        "actual_deduction_fen": {
+          "type": "integer"
+        },
+        "received_fen": {
+          "type": "integer"
+        },
+        "conditional_due_fen": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "conditional_difference_fen": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "effective_hourly_fen_floor": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "refund_unmatched_fen": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "net_observed_deduction_fen": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "task_status": {
+      "enum": [
+        "conditionally_infeasible",
+        "conditionally_feasible",
+        "undetermined"
+      ]
+    },
+    "necessary_extension_seconds": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "linked_penalty_lead": {
+      "type": "boolean"
+    },
+    "review_actions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "check_earnings_and_basis",
+          "check_deduction_basis",
+          "check_receipts",
+          "check_record_evidence",
+          "check_adjustments",
+          "check_work_time_and_costs",
+          "request_penalty_records",
+          "check_incident_identity",
+          "check_rule_and_notice",
+          "check_complaint_review",
+          "check_appeal_and_refund",
+          "review_assignment_and_time_bounds",
+          "review_conditional_deadline_conflict",
+          "review_linked_penalty"
+        ]
+      }
+    }
+  }
+}
