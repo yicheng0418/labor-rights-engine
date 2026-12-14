@@ -80,3 +80,7 @@
 
 ## 16. SHIELD-005A-5B 本地可撤销审核与输入通道（2026-12-14）
 [会话及凭证协议](fact-session-v0.1.zh-CN.md)、[权限会话](../../crates/lre-core/src/fact_session.rs)、[严格JSON输入](../../crates/lre-api/src/fact_ingest.rs)已提交。31项新增Rust合成测试，CI另核。进程内角色句柄、修订绑定审核凭证、世代绑定计算凭证、工作者停止权；只允许未核实观察JSON，不开放网络接口。非真实身份/签名/持久化/数据删除机制，旧报告副本无法自动召回。下一步005A-5C独立审核委托、来源认证及安全威胁模型和合成验收；真实试点门槛不变。
+
+
+## 17. SHIELD-005A-5C-1 侦探式调查与独立审核提案（2026-12-14）
+[调查协议](investigation-v0.1.zh-CN.md)、[原创研究Skill](../../skills/rights-investigation/SKILL.md)与[Human Network模块](../../crates/lre-human/src/investigation.rs)已提交。竞争解释、辨别性探针、权限/必要性/最小化门槛、独立有偿审核提案；15项合成测试，CI另核。未安装外部Skill，未发放实际凭证、派单、支付、认证或处理真实资料。5C-2仍需绑定当前FactSession授权、独立结算及安全审查。真实试点门槛不变。
