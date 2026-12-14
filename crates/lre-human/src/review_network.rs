@@ -17,7 +17,7 @@ pub enum Decision{Support(facts::Review),Refute{reason_ref:String},Unresolved{re
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct OrderView{
     pub task_id:String,pub fact_id:String,pub revision:u32,pub probe_id:String,
-    pub reviewer_id:String,pub reservation_fen:u64,pub status:Status,pub result_ref:Option<String>,
+    pub reviewer_id:String,pub minutes:u32,pub hourly_rate_fen:u64,pub reservation_fen:u64,pub status:Status,pub result_ref:Option<String>,
 }
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct ProposalView{pub fact_id:String,pub revision:u32,pub probe_id:String,pub reviewer_id:String,pub minutes:u32,pub hourly_rate_fen:u64,pub reserved_fen:u64}
@@ -110,7 +110,7 @@ impl Network{
         if v.revision!=p.task.revision||v.state==facts::State::Reviewed{return Err(Error::WrongRevision);}
         self.eligible(&p.task,v.revision)?;
         let view=OrderView{task_id:task_id.into(),fact_id:p.task.fact_id,revision:p.task.revision,probe_id:p.probe_id,
-            reviewer_id:self.profile.id.clone(),reservation_fen:p.task.reserved_fen,status:Status::Commissioned,result_ref:None};
+            reviewer_id:self.profile.id.clone(),minutes:p.task.minutes,hourly_rate_fen:p.task.rate_fen,reservation_fen:p.task.reserved_fen,status:Status::Commissioned,result_ref:None};
         let terms=pay::Terms{scope:pay::Scope{settlement_id:format!("settle-{task_id}"),task_id:task_id.into(),
             worker_id:self.profile.id.clone(),payer_id:"synthetic-network".into(),agreement_revision:format!("fact-v{}",view.revision)},
             hourly_rate_fen:p.task.rate_fen,reserved_fen:p.task.reserved_fen,agreement:Check::Confirmed,
@@ -118,6 +118,11 @@ impl Network{
         self.remaining_fen-=p.task.reserved_fen;self.remaining_minutes-=p.task.minutes;
         self.orders.insert(task_id.into(),Order{view:view.clone(),ticket:p.ticket,terms,accepted_on:None});
         Ok(view)
+    }
+    /// Frozen order terms, not a current fact or valid authorization to continue.
+    pub fn inspect_order(&self,a:&Access,id:&str)->Result<OrderView,Error>{
+        if a.role==Role::Reviewer{self.role(a,Role::Reviewer,false)?;}else{self.role(a,Role::Worker,false)?;}
+        Ok(self.orders.get(id).ok_or(Error::Missing)?.view.clone())
     }
     pub fn accept(&mut self,a:&Access,id:&str)->Result<(),Error>{
         self.role(a,Role::Reviewer,false)?;
@@ -219,5 +224,6 @@ mod tests{
     #[test]fn probe_time_cannot_be_undercut(){let(n,a)=setup(6000);let mut t=task(1);t.minutes=5;t.reserved_fen=1000;assert!(matches!(n.propose(&a.allocator,&input(1),"q",t),Err(Error::InsufficientTime)));}
     #[test]fn worker_can_inspect_frozen_terms(){let(n,a)=setup(6000);let p=proposal(&n,&a);let v=n.inspect_proposal(&a.worker,&p).unwrap();assert_eq!((v.minutes,v.hourly_rate_fen,v.reserved_fen),(30,12000,6000));assert_eq!(n.inspect_proposal(&a.allocator,&p),Err(Error::Forbidden));}
     #[test]fn freeze_blocks_new_commitment_not_settlement(){let(mut n,a)=setup(12000);order(&mut n,&a);assert_eq!(amount(&mut n,&a),6000);n.submit(&a.extractor,"f",obs("new",5000)).unwrap();assert!(matches!(n.propose(&a.allocator,&input(2),"q",task(2)),Err(Error::CommitmentsFrozen)));assert_eq!(amount(&mut n,&a),6000);}
+    #[test]fn reviewer_can_inspect_terms_before_accepting(){let(mut n,a)=setup(6000);let p=proposal(&n,&a);n.commission(&a.worker,"t",p).unwrap();let v=n.inspect_order(&a.reviewer,"t").unwrap();assert_eq!((v.minutes,v.hourly_rate_fen,v.reservation_fen),(30,12000,6000));assert_eq!(v.status,Status::Commissioned);assert_eq!(n.inspect_order(&a.allocator,"t"),Err(Error::Forbidden));}
     #[test]fn stale_ticket_after_revocation(){let(mut n,a)=setup(6000);order(&mut n,&a);let t=n.finish(&a.reviewer,"t",Decision::Support(review())).unwrap().unwrap();n.revoke(&a.reviewer,"f","recheck").unwrap();assert_eq!(n.checked_entry(&a.worker,&t),Err(Error::Fact(fs::Error::Stale)));assert_eq!(amount(&mut n,&a),6000);}
 }
