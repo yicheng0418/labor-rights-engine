@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "mode": "synthetic_fixture",
+  "scenario": "deadline_conflict",
+  "claims": {
+    "synthetic_only": true,
+    "legal_determination": false,
+    "worker_fault_determined": false,
+    "causal_attribution": false,
+    "verified_claim_fen": null,
+    "dispatch_fen": 30000,
+    "actual_deduction_fen": 5000,
+    "received_fen": 25000,
+    "conditional_due_fen": null,
+    "conditional_difference_fen": null,
+    "effective_hourly_fen_floor": 2200,
+    "refund_unmatched_fen": 5000,
+    "net_observed_deduction_fen": 5000,
+    "task_status": "conditionally_infeasible",
+    "necessary_extension_seconds": 100,
+    "linked_penalty_lead": true,
+    "review_actions": [
+      "check_deduction_basis",
+      "check_complaint_review",
+      "check_appeal_and_refund",
+      "review_conditional_deadline_conflict",
+      "review_linked_penalty"
+    ]
+  }
+}
