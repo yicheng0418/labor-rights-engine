@@ -6,6 +6,7 @@ use std::collections::{BTreeMap,BTreeSet};
 
 pub const MAX_FACTS:usize=256;
 pub const MAX_OBSERVATIONS:usize=32;
+/// Limit affirmative writes; protective withdrawal/revocation must remain possible.
 pub const MAX_EVENTS:usize=256;
 #[derive(Debug,Clone,Copy,PartialEq,Eq,PartialOrd,Ord)]
 pub enum Kind{Dispatch,Bonus,ActualDeduction,ClaimedPayment,Receipt}
@@ -113,7 +114,7 @@ impl Registry{
         // Worker controls this synthetic single-worker ledger; extractor may withdraw its own observation.
         if role!=Role::Worker&&(role!=Role::Extractor||author!=actor){return Err(Error::Forbidden);}
         if !*active{return Err(Error::MissingObservation);}
-        if r.history.len()>=MAX_EVENTS{return Err(Error::Limit);}
+        // Never deny a protective withdrawal because the affirmative write budget is exhausted.
         *active=false;
         r.history.push(History::Withdrawn{actor:actor.into(),observation_id:observation_id.into(),reason_ref:reason_ref.into()});
         r.revision+=1;r.review=None;Ok(())
@@ -121,6 +122,7 @@ impl Registry{
     pub fn review(&mut self,actor:&str,id:&str,v:Review)->Result<(),Error>{
         if self.role(actor)?!=Role::IndependentReviewer{return Err(Error::Forbidden);}
         if !token(&v.review_ref){return Err(Error::InvalidId);}
+        if v.observations.len()>MAX_OBSERVATIONS{return Err(Error::Limit);}
         if v.reviewed_on<self.scope.period_start||v.reviewed_on>self.as_of{return Err(Error::InvalidDate);}
         let r=self.facts.get_mut(id).ok_or(Error::MissingFact)?;
         if v.expected_revision!=r.revision{return Err(Error::StaleRevision);}
@@ -150,7 +152,7 @@ impl Registry{
         if !token(reason_ref){return Err(Error::InvalidId);}
         let r=self.facts.get_mut(id).ok_or(Error::MissingFact)?;
         if r.review.is_none(){return Err(Error::NoReview);}
-        if r.history.len()>=MAX_EVENTS{return Err(Error::Limit);}
+        // Revocation remains available even after the affirmative write budget is exhausted.
         r.history.push(History::Revoked{actor:actor.into(),reason_ref:reason_ref.into()});
         r.revision+=1;r.review=None;Ok(())
     }
@@ -169,6 +171,7 @@ impl Registry{
         Ok(&self.facts.get(id).ok_or(Error::MissingFact)?.history)
     }
     /// Map one current monetary fact to Shield, without asserting ledger completeness.
+    /// This is a point-in-time copy, not a revocable capability. Rebuild before each use.
     /// Reported/unknown/disputed never become reviewed. Legal deductions are not in Kind.
     pub fn entry(&self,id:&str)->Result<shield::Entry,Error>{
         let r=self.facts.get(id).ok_or(Error::MissingFact)?;
@@ -180,6 +183,13 @@ impl Registry{
         };
         Ok(shield::Entry{id:r.key.fact_id.clone(),event_id:r.key.event_id.clone(),scope:self.scope.clone(),
             kind:r.key.kind.shield(),amount_fen:v.amount_fen,status,source,recorded_on})
+    }
+    /// Fresh local snapshot; no completeness or legal deduction attestations.
+    pub fn snapshot(&self)->Result<shield::Input,Error>{
+        let entries=self.facts.keys().map(|id|self.entry(id)).collect::<Result<Vec<_>,_>>()?;
+        let u=shield::Confirmation::Unknown;
+        Ok(shield::Input{scope:self.scope.clone(),as_of:self.as_of,entries,labor:None,
+            coverage:shield::Coverage{common_basis:u.clone(),earnings:u.clone(),deductions:u.clone(),receipts:u}})
     }
 }
 
@@ -215,5 +225,24 @@ mod tests{
     #[test]fn bad_scope_and_real_rejected(){assert!(matches!(Registry::new(Mode::Real,scope(),d(14),roles()),Err(Error::RealDataDisabled)));let mut s=scope();s.jurisdiction="CN-SH".into();assert!(matches!(Registry::new(Mode::Synthetic,s,d(14),roles()),Err(Error::InvalidScope)));}
     #[test]fn unknown_actor_rejected(){let mut r=sample(Kind::Dispatch);assert_eq!(r.review("forged","f",rev(1,&["a"],5000)),Err(Error::InvalidActor));}
     #[test]fn late_evidence_cannot_be_reviewed_earlier(){let mut r=sample(Kind::Dispatch);let mut o=obs("b",Some(5000));o.recorded_on=d(12);r.submit("ai","f",o).unwrap();assert_eq!(r.review("reviewer","f",rev(2,&["a","b"],5000)),Err(Error::SelfReview));}
+    #[test]fn withdrawal_and_revocation_survive_write_limit(){
+        let mut r=sample(Kind::Dispatch);
+        // Simulate a full affirmative-write history; no new review allowed after revocation.
+        r.review("reviewer","f",rev(1,&["a"],5000)).unwrap();
+        let rec=r.facts.get_mut("f").unwrap();
+        while rec.history.len()<MAX_EVENTS{rec.history.push(History::Reviewed{actor:"reviewer".into(),review:rev(1,&["a"],5000)});}
+        r.revoke("reviewer","f","stop").unwrap();
+        assert_eq!(r.review("reviewer","f",rev(2,&["a"],5000)),Err(Error::Limit));
+        r.withdraw("worker","f","a","withdraw").unwrap();
+        assert_eq!(r.view("f").unwrap().state,State::Unknown);
+    }
+    #[test]fn fresh_snapshot_drops_revoked_review(){
+        let mut r=sample(Kind::Dispatch);r.review("reviewer","f",rev(1,&["a"],5000)).unwrap();
+        assert_eq!(r.snapshot().unwrap().entries[0].status,shield::Status::Reviewed);
+        r.revoke("reviewer","f","recheck").unwrap();
+        let fresh=r.snapshot().unwrap();
+        assert_eq!(fresh.entries[0].status,shield::Status::Reported);
+        assert_eq!(shield::assess(&fresh).unwrap().reviewed_net_due_fen,None);
+    }
     #[test]fn bridge_does_not_assert_coverage(){let mut r=sample(Kind::Dispatch);r.review("reviewer","f",rev(1,&["a"],5000)).unwrap();let input=Input{scope:scope(),as_of:d(14),coverage:Coverage{common_basis:Confirmation::Unknown,earnings:Confirmation::Unknown,deductions:Confirmation::Unknown,receipts:Confirmation::Unknown},entries:vec![r.entry("f").unwrap()],labor:None};assert_eq!(shield::assess(&input).unwrap().reviewed_net_due_fen,None);}
 }
