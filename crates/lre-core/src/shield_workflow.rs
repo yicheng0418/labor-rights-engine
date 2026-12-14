@@ -36,7 +36,7 @@ pub struct IncidentLead{
 }
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Action{
-    CheckEarningsAndBasis,CheckDeductionBasis,CheckReceipts,
+    CheckEarningsAndBasis,CheckDeductionBasis,CheckReceipts,CheckRecordEvidence,
     CheckAdjustments,CheckWorkTimeAndCosts,RequestPenaltyRecords,
     CheckIncidentIdentity,CheckRuleAndNotice,CheckComplaintReview,
     CheckAppealAndRefund,ReviewAssignmentAndTimeBounds,
@@ -68,7 +68,7 @@ pub fn audit(i:&Input)->Result<Report,Error>{
             UnknownRuleVersion|UnknownBasis|CommonBasisUnconfirmed|EarningsIncomplete|MissingReviewedDispatch=>(Action::CheckEarningsAndBasis,vec![]),
             DeductionsIncomplete=>(Action::CheckDeductionBasis,vec![]),
             ReceiptsIncomplete|MissingReviewedReceipt=>(Action::CheckReceipts,vec![]),
-            UnreviewedEntry(id)=>(Action::RequestPenaltyRecords,vec![id.clone()]),
+            UnreviewedEntry(id)=>(Action::CheckRecordEvidence,vec![id.clone()]),
             DeductionNeedsReview(id)=>(Action::CheckDeductionBasis,vec![id.clone()]),
             PaymentNeedsReconciliation(id)=>(Action::CheckReceipts,vec![id.clone()]),
             AdjustmentNeedsReview(id)=>(Action::CheckAdjustments,vec![id.clone()]),
@@ -234,5 +234,6 @@ mod tests{
     #[test]fn missing_penalty_detail_unknown(){let mut i=sample();i.penalties.penalties.clear();let r=row(&i,&cfg());assert!(matches!(r.penalties,cohort::Measure::Reviewed{value:cohort::PenaltyCounts{unknown:1,..},..}));assert!(matches!(r.refunds,cohort::Measure::Reviewed{value:cohort::RefundCounts{unknown:1,..},..}));}
     #[test]fn empty_tasks_only_if_complete(){let mut i=sample();i.batches.clear();let mut c=cfg();assert!(matches!(row(&i,&c).tasks,cohort::Measure::Reviewed{value:cohort::TaskCounts{infeasible:0,feasible:0,unknown:0},..}));c.task_inventory=Confirmation::Unknown;assert_eq!(row(&i,&c).tasks,cohort::Measure::Unknown);}
     #[test]fn refund_no_credit_and_no_hourly(){let mut i=sample();i.penalties.ledger.entries.push(e("refund",Kind::Adjustment,2000));i.penalties.refunds.push(penalty::Refund{penalty_id:"pen".into(),adjustment_entry_id:"refund".into(),realized_and_attributed:c()});let r=audit(&i).unwrap();assert_eq!(r.penalties.lines[0].net_observed_deduction_fen,Some(3000));assert_eq!(r.penalties.ledger.receipts.reviewed_fen,25000);assert_eq!(row(&i,&cfg()).cash_time,cohort::Measure::Unknown);}
-    #[test]fn aggregate_real_adapter_end_to_end(){let mut rows=Vec::new();let c=cfg();for j in 0..20{let mut i=sample();let id=format!("w{j}");i.penalties.ledger.scope.worker_id=id.clone();for e in &mut i.penalties.ledger.entries{e.scope.worker_id=id.clone();}i.penalties.ledger.labor.as_mut().unwrap().scope.worker_id=id.clone();i.penalties.penalties[0].scope.worker_id=id.clone();i.batches[0].scope.worker_id=id;if j>=10{i.batches[0].model.deadline=900;}rows.push(row(&i,&c));}let out=cohort::summarize(&cohort::Input{mode:cohort::Mode::Synthetic,cohort:c.cohort,population_review:Confirmation::Confirmed{source:"synthetic".into()},rows}).unwrap();match out{cohort::Output::Available(a)=>match a.task_exposure{cohort::Output::Available(t)=>assert_eq!(t.known_only,(10,20)),_=>panic!("held metric")},_=>panic!("held cohort")}}
+    #[test]fn unreviewed_earnings_request_record_not_penalty(){let mut i=sample();i.penalties.ledger.entries[0].status=Status::Reported;let r=audit(&i).unwrap();assert!(r.requests.iter().any(|x|x.action==Action::CheckRecordEvidence&&x.local_ids==vec!["due".to_string()]));}
+    #[test]fn aggregate_synthetic_adapter_end_to_end(){let mut rows=Vec::new();let c=cfg();for j in 0..20{let mut i=sample();let id=format!("w{j}");i.penalties.ledger.scope.worker_id=id.clone();for e in &mut i.penalties.ledger.entries{e.scope.worker_id=id.clone();}i.penalties.ledger.labor.as_mut().unwrap().scope.worker_id=id.clone();i.penalties.penalties[0].scope.worker_id=id.clone();i.batches[0].scope.worker_id=id;if j>=10{i.batches[0].model.deadline=900;}rows.push(row(&i,&c));}let out=cohort::summarize(&cohort::Input{mode:cohort::Mode::Synthetic,cohort:c.cohort,population_review:Confirmation::Confirmed{source:"synthetic".into()},rows}).unwrap();match out{cohort::Output::Available(a)=>match a.task_exposure{cohort::Output::Available(t)=>assert_eq!(t.known_only,(10,20)),_=>panic!("held metric")},_=>panic!("held cohort")}}
 }
