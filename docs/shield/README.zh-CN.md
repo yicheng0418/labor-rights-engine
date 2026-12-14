@@ -60,3 +60,7 @@
 
 ## 11. SHIELD-005A-1 统一合成审计（2026-12-14）
 [统一流程协议](workflow-v0.1.zh-CN.md)和[Rust模块](../../crates/lre-core/src/shield_workflow.rs)已提交，22项合成测试，CI另核；绑定同一事件的核算、处罚、任务核查、结构化证据请求及独立同意的统计贡献接口。仍无真实数据、法律审核、对外接口或支出。下一步005A-2合成JSON/MCP/WASM报告接入；005B保留真实试点门槛。另记录[CRE消费者权益研究备忘录](../shared/consumer-rights-engine.zh-CN.md)，独立法律与数据边界，待第二个场景验证后复用技术，不新增仓库或采购。
+
+
+## 12. SHIELD-005A-2 AI调用合成场景（2026-12-14）
+[AI调用协议](ai-interface-v1.zh-CN.md)、[JSON接口](../../crates/lre-api/src/shield_fixture.rs)、本地stdio MCP工具 lre_demo_shield_audit 及 WASM demo_shield_json 已提交。五种固定虚构场景，512字节严格请求，不接收用户事实或审核标记；18项新增Rust测试及5项编译WASM场景，CI另核。未增加HTTP入口、真实用户服务或第三方AI平台部署。下一步005A-3本地中文合成报告与模型解释评估；真实事实接口及专业/隐私/资金门槛保留。
