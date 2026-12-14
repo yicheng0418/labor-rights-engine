@@ -15,12 +15,28 @@ pub fn assess_reported_json(request: &str) -> String {
     }
 }
 
+/// Select a fixed fictional fixture; no user facts, network or storage.
+#[wasm_bindgen]
+pub fn demo_shield_json(request:&str)->String{
+    match lre_api::shield_fixture::evaluate_json(request.as_bytes()){
+        Ok(report)=>json!({"ok":true,"report":report}).to_string(),
+        Err(code)=>json!({"ok":false,"error":code,"guidance":"Fixed fictional fixtures only; do not submit personal data."}).to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::Value;
     const SAMPLE:&str=include_str!("../../../interfaces/examples/reported-wage-request.json");
     fn run(v:&str)->Value{serde_json::from_str(&assess_reported_json(v)).unwrap()}
+    #[test]fn shield_matches_native_api(){
+        let sample=include_str!("../../../interfaces/examples/shield-fixture-request-v1.json");
+        let actual:Value=serde_json::from_str(&demo_shield_json(sample)).unwrap();
+        assert_eq!(actual["ok"],true);
+        assert_eq!(actual["report"],serde_json::to_value(lre_api::shield_fixture::evaluate_json(sample.as_bytes()).unwrap()).unwrap());
+    }
+    #[test]fn shield_real_rejected(){let actual:Value=serde_json::from_str(&demo_shield_json(r#"{"schema_version":"1","mode":"real","scenario":"deadline_conflict"}"#)).unwrap();assert_eq!(actual["ok"],false);assert_eq!(actual["error"],"synthetic_mode_required");}
     #[test] fn same_as_native_api(){
         let actual=run(SAMPLE);
         let expected=serde_json::to_value(lre_api::evaluate_json(SAMPLE.as_bytes()).unwrap()).unwrap();
