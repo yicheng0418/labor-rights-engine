@@ -8,6 +8,9 @@ use std::io::{self, BufRead, Write};
 pub const PROTOCOL: &str = "2025-11-25";
 pub const MAX_LINE_BYTES: usize = 32768;
 const TOOL: &str = "lre_assess_wages";
+const SHIELD_TOOL:&str="lre_demo_shield_audit";
+const SHIELD_REQUEST:&str=include_str!("../../../interfaces/schemas/shield-fixture-request-v1.json");
+const SHIELD_RESPONSE:&str=include_str!("../../../interfaces/schemas/shield-fixture-response-v1.json");
 const AGENT_MANIFEST: &str = include_str!("../../../interfaces/agent-tool.json");
 const REQUEST_SCHEMA: &str = include_str!("../../../interfaces/schemas/reported-wage-request-v1.json");
 const RESPONSE_SCHEMA: &str = include_str!("../../../interfaces/schemas/reported-wage-response-v1.json");
@@ -58,6 +61,11 @@ fn tool()->Value {
     })
 }
 
+fn shield_tool()->Value{
+    json!({"name":SHIELD_TOOL,"description":"Run a fixed fictional Shield audit fixture. Never input real worker data or treat results as real evidence or legal findings.",
+        "inputSchema":schema(SHIELD_REQUEST),"outputSchema":schema(SHIELD_RESPONSE),
+        "annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}})
+}
 impl Session {
     pub fn handle(&mut self, line: &[u8]) -> Option<Value> {
         if line.len()>MAX_LINE_BYTES {return Some(error(Value::Null,-32600,"Message too large"));}
@@ -98,11 +106,22 @@ impl Session {
         }
         if self.state!=2 {return Some(error(id,-32002,"Initialization incomplete"));}
         match m.method.as_str() {
-            "tools/list"=>Some(result(id,json!({"tools":[tool()]}))),
+            "tools/list"=>Some(result(id,json!({"tools":[tool(),shield_tool()]}))),
             "tools/call"=>{
                 let c:Call=match m.params.and_then(|p|serde_json::from_str(p.get()).ok()){
                     Some(c)=>c,None=>return Some(error(id,-32602,"Invalid tool parameters")),
                 };
+                if c.name==SHIELD_TOOL{
+                    return Some(match lre_api::shield_fixture::evaluate_json(c.arguments.get().as_bytes()){
+                        Ok(r)=>{
+                            let structured=serde_json::to_value(r).expect("fixture serialization");
+                            result(id,json!({"content":[{"type":"text","text":structured.to_string()}],
+                                "structuredContent":structured,"isError":false}))
+                        }
+                        Err(e)=>result(id,json!({"content":[{"type":"text","text":json!({"error":e,
+                            "guidance":"Fixed fictional fixtures only; do not submit personal data."}).to_string()}],"isError":true})),
+                    });
+                }
                 if c.name!=TOOL{return Some(error(id,-32602,"Unknown tool"));}
                 match lre_api::evaluate_json(c.arguments.get().as_bytes()){
                     Ok(r)=>{
@@ -155,7 +174,16 @@ mod tests{
     }
     fn call(a:Value)->Value{json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":TOOL,"arguments":a}})}
     fn sample()->Value{serde_json::from_str(SAMPLE).unwrap()}
-    #[test] fn handshake_and_list(){
+    fn shield_call(a:Value)->Value{json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":SHIELD_TOOL,"arguments":a}})}
+    fn fixture()->Value{json!({"schema_version":"1","mode":"synthetic_fixture","scenario":"deadline_conflict"})}
+    #[test]fn shield_discovery(){let r=send(&mut ready(),json!({"jsonrpc":"2.0","id":4,"method":"tools/list"}));
+        assert_eq!(r["result"]["tools"][1]["name"],SHIELD_TOOL);assert_eq!(r["result"]["tools"][1]["inputSchema"],schema(SHIELD_REQUEST));}
+    #[test]fn shield_call_matches_api(){let a=fixture();let r=send(&mut ready(),shield_call(a.clone()));
+        assert_eq!(r["result"]["isError"],false);assert_eq!(r["result"]["structuredContent"],serde_json::to_value(lre_api::shield_fixture::evaluate_json(a.to_string().as_bytes()).unwrap()).unwrap());}
+    #[test]fn shield_forged_review_rejected(){let mut a=fixture();a["reviewed"]=json!(true);let r=send(&mut ready(),shield_call(a));assert_eq!(r["result"]["isError"],true);assert!(r["result"].get("structuredContent").is_none());}
+    #[test]fn shield_duplicate_argument_rejected(){let raw=shield_call(fixture()).to_string().replacen("\"mode\":\"synthetic_fixture\"","\"mode\":\"synthetic_fixture\",\"mode\":\"synthetic_fixture\"",1);
+        assert_eq!(raw.matches("\"mode\"").count(),2);assert_eq!(ready().handle(raw.as_bytes()).unwrap()["result"]["isError"],true);}
+    #[test]fn handshake_and_list(){
         let mut s=ready();
         let r=send(&mut s,json!({"jsonrpc":"2.0","id":"list","method":"tools/list"}));
         assert_eq!(r["id"],"list");assert_eq!(r["result"]["tools"][0]["name"],TOOL);
