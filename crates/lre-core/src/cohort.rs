@@ -48,7 +48,7 @@ enum State{Yes,No,Unknown,NotApplicable}
 #[derive(Debug,Clone,Copy,Default,PartialEq,Eq)]
 pub struct Counts{pub yes:u32,pub no:u32,pub unknown:u32,pub not_applicable:u32}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
-pub enum Suppression{SmallCohort,SmallCell,NoKnownValues,UnconfirmedPopulation}
+pub enum Suppression{SmallCohort,SmallCell,NoKnownValues,UnconfirmedPopulation,PanelMismatch}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub enum Output<T>{Held(Suppression),Available(T)}
 #[derive(Debug,Clone,PartialEq,Eq)]
@@ -75,9 +75,9 @@ pub struct Aggregate{
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct PairReport{
     pub before:Cohort,pub after:Cohort,
-    /// Only complete matched pairs, descriptive change, not causal.
+    /// Same consenting panel, with missing metric values retained; descriptive, not causal.
     pub matched_workers:u32,pub hourly_change:Output<Hourly>,
-    /// Counts only for this matched panel and only with reviewed values in both periods.
+    /// Improvement in floored fen/hour, known only with reviewed values in both periods.
     pub improvement:Output<Rate>,
 }
 fn confirmed(c:&Confirmation)->bool{matches!(c,Confirmation::Confirmed{source} if !source.trim().is_empty())}
@@ -157,10 +157,9 @@ pub fn compare(before:&Input,after:&Input)->Result<Output<PairReport>,Error>{
         return Ok(Output::Held(Suppression::UnconfirmedPopulation));
     }
     // Conservative: exact same consenting panel, no silent exclusion of attrition.
-    if a.len()<MIN_COHORT||b.len()<MIN_COHORT||!a.keys().eq(b.keys()){
-        return Ok(Output::Held(Suppression::SmallCohort));
-    }
-    let changes:Vec<Option<i128>>=a.iter().map(|(id,r)|Some(hourly(b[id])?-hourly(r)?)).collect();
+    if !a.keys().eq(b.keys()){return Ok(Output::Held(Suppression::PanelMismatch));}
+    if a.len()<MIN_COHORT{return Ok(Output::Held(Suppression::SmallCohort));}
+    let changes:Vec<Option<i128>>=a.iter().map(|(id,r)|Some(hourly(b.get(id).copied()?)?-hourly(r)?)).collect();
     let improvement=rate(changes.iter().map(|v|match v{Some(x) if *x>0=>State::Yes,Some(_)=>State::No,None=>State::Unknown}));
     Ok(Output::Available(PairReport{before:x.clone(),after:y.clone(),matched_workers:count(a.len())?,
         hourly_change:distribution(changes.into_iter()),improvement}))
@@ -203,8 +202,10 @@ mod tests{
     #[test]fn invalid_minutes_rejected(){let mut i=sample(20);i.rows[0].cash_time=m(CashTime{net_received_fen:10,own_cost_fen:0,minutes:0});assert_eq!(summarize(&i),Err(Error::InvalidMeasure));}
     #[test]fn empty_source_is_unknown(){let mut i=sample(25);for r in &mut i.rows[20..]{r.cash_time=Measure::Reviewed{value:CashTime{net_received_fen:0,own_cost_fen:0,minutes:0},source:" ".into()};}assert_eq!(available(available(summarize(&i).unwrap()).hourly).unknown,5);}
     #[test]fn paired_change_not_composition(){let a=sample(20);let mut b=next(&a);for (j,r) in b.rows.iter_mut().enumerate(){if let Measure::Reviewed{value,..}=&mut r.cash_time{value.net_received_fen+=if j<10{1000}else{-500};}}let p=available(compare(&a,&b).unwrap());let h=available(p.hourly_change);assert_eq!((h.middle_low_fen,h.middle_high_fen),(-50,100));assert_eq!(available(p.improvement).known_only,(10,20));}
-    #[test]fn different_panel_held(){let a=sample(20);let mut b=next(&a);b.rows[0].worker_key="other".into();assert_eq!(compare(&a,&b).unwrap(),Output::Held(Suppression::SmallCohort));}
+    #[test]fn different_panel_held(){let a=sample(20);let mut b=next(&a);b.rows[0].worker_key="other".into();assert_eq!(compare(&a,&b).unwrap(),Output::Held(Suppression::PanelMismatch));}
     #[test]fn paired_withdrawal_held(){let a=sample(21);let mut b=next(&a);b.rows[0].withdrawn=true;assert_eq!(compare(&a,&b).unwrap(),Output::Held(Suppression::SmallCohort));}
     #[test]fn overlapping_period_rejected(){let a=sample(20);assert_eq!(compare(&a,&a),Err(Error::IncomparablePeriods));}
+    #[test]fn paired_unknown_values_retained(){let a=sample(25);let mut b=next(&a);for (j,r) in b.rows.iter_mut().enumerate(){if j>=20{r.cash_time=Measure::Unknown;}else if let Measure::Reviewed{value,..}=&mut r.cash_time{value.net_received_fen+=if j<10{1000}else{-500};}}let p=available(compare(&a,&b).unwrap());assert_eq!(available(p.hourly_change).unknown,5);assert_eq!(available(p.improvement).lower,(10,25));}
+    #[test]fn small_identical_panel_held(){let a=sample(19);let b=next(&a);assert_eq!(compare(&a,&b).unwrap(),Output::Held(Suppression::SmallCohort));}
     #[test]fn metric_definition_change_rejected(){let a=sample(20);let mut b=next(&a);b.cohort.metric_version="2".into();for r in &mut b.rows{r.cohort=b.cohort.clone();}assert_eq!(compare(&a,&b),Err(Error::IncomparablePeriods));}
 }
