@@ -20,3 +20,7 @@
 
 ## 公益方向与算法防护
 [LRE-Shield](docs/shield/README.zh-CN.md) 面向劳动者侧的独立派费核算、处罚风险核查与证据整理；先合成研发，按可用资金与专业审核逐步落地。基础服务免费、不按追回报酬抽成、不出售个人数据。当前仅框架和[拟议事实输入/验收契约](docs/shield/facts-contract-v0.1.zh-CN.md)，未上线、未招募或发起募捐。详见[战略路线图](docs/ROADMAP.zh-CN.md)。
+
+
+## 权益调查主线
+[LRE-Expose](docs/expose/README.zh-CN.md) 研究收费招聘、承诺偏离、多主体责任核查与救济兑现；与Shield并行，复用[权益调查Skill](skills/rights-investigation/SKILL.md)。首个合成Rust原型已提交，未开放真实数据或发布曝光名单；具体法律判断、真实调查与资金授权尚待独立审核。
