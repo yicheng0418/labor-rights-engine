@@ -70,7 +70,7 @@ pub enum Code {
     AppealAccessAbsent, AppealAccessUnknown, AppealStatusUnknown,
     RefundApprovalUnconfirmed, RefundCoverageIncomplete, RefundUnverified,
     RefundExceedsDeduction, ApprovedRefundNotFullyRealized, ApprovedRefundExceedsDeduction,
-    UnallocatedAdjustment,
+    UnallocatedAdjustment, RefundBasisUnconfirmed,
 }
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Finding {
@@ -121,7 +121,7 @@ pub fn audit(i:&Input)->Result<Report,Error>{
             if !linked.insert(id.as_str()){return Err(Error::DuplicateDeductionLink(id.clone()));}
             if let Some(g)=&p.incident_id{
                 // Only recorded positive deductions enter a potential repeated-penalty group.
-                if e.amount_fen.is_some_and(|v|v>0){groups.entry(g.as_str()).or_default().push(p);}
+                if p.incident_link!=Confirmation::Refuted && e.amount_fen.is_some_and(|v|v>0){groups.entry(g.as_str()).or_default().push(p);}
             }
         }
     }
@@ -189,17 +189,19 @@ pub fn audit(i:&Input)->Result<Report,Error>{
                 }
             }
         }
+        let basis=confirmed(&i.ledger.coverage.common_basis)&&s.basis!=shield::Basis::Unknown;
+        if !basis{add(Code::RefundBasisUnconfirmed);}
         let coverage=confirmed(&p.refund_coverage)&&!unallocated;
         if !coverage{add(Code::RefundCoverageIncomplete);}
-        let exceeds=deduction.is_some_and(|d|verified>d);
+        let exceeds=basis&&deduction.is_some_and(|d|verified>d);
         if exceeds{add(Code::RefundExceedsDeduction);}
-        let net=if coverage&&unresolved==0&&!exceeds{deduction.map(|d|d-verified)}else{None};
+        let net=if basis&&coverage&&unresolved==0&&!exceeds{deduction.map(|d|d-verified)}else{None};
         let mut approved_unmatched=None;
         if let Appeal::RefundApproved{amount_fen,review,..}=&p.appeal{
             if !confirmed(review)||amount_fen.is_none(){add(Code::RefundApprovalUnconfirmed);}
             else if let Some(a)=amount_fen{
                 match deduction{
-                    Some(d) if *a>d=>add(Code::ApprovedRefundExceedsDeduction),
+                    Some(d) if basis&&*a>d=>add(Code::ApprovedRefundExceedsDeduction),
                     Some(_) if net.is_some()=>{
                         let gap=(*a-verified).max(0);
                         approved_unmatched=Some(gap);
@@ -273,5 +275,7 @@ mod tests{
     #[test]fn cross_scope_rejected(){let mut i=sample();i.penalties[0].scope.payer_id="other".into();assert_eq!(audit(&i),Err(Error::ScopeMismatch("p1".into())));}
     #[test]fn invalid_dates_rejected(){let mut i=sample();i.penalties[0].decided_on=d(2);assert_eq!(audit(&i),Err(Error::InvalidPenalty("p1".into())));}
     #[test]fn unknown_refund_target_rejected(){let mut i=sample();add_refund(&mut i,"f",1000);i.refunds[0].penalty_id="unknown".into();assert_eq!(audit(&i),Err(Error::InvalidRefund("f".into())));}
+    #[test]fn refund_basis_unknown_abstains(){let mut i=sample();approve(&mut i,5000);add_refund(&mut i,"f",2000);i.ledger.coverage.common_basis=Confirmation::Unknown;let r=audit(&i).unwrap();assert!(has(&r,Code::RefundBasisUnconfirmed));assert_eq!(r.lines[0].net_observed_deduction_fen,None);assert_eq!(r.lines[0].approved_refund_unmatched_fen,None);}
+    #[test]fn refuted_incident_not_grouped(){let mut i=sample();i.ledger.entries.push(e("b",Kind::ActualDeduction,3000));let mut x=p("p2","b");x.incident_link=Confirmation::Refuted;i.penalties.push(x);let r=audit(&i).unwrap();assert!(!has(&r,Code::MultipleDeductionsSameIncident));assert!(!has(&r,Code::PossibleSharedIncident));}
     #[test]fn empty_ledger_is_not_clearance(){let mut i=sample();i.ledger.entries.clear();i.penalties.clear();let r=audit(&i).unwrap();assert!(r.lines.is_empty());assert_eq!(r.ledger.reconciled_difference_fen,None);}
 }
