@@ -1,5 +1,6 @@
 //! Untrusted public JSON boundary. No external caller can attest verified facts.
 #![forbid(unsafe_code)]
+pub mod shield_fixture;
 use lre_core::{assessment as a, procedure as p};
 use serde::{Deserialize, Serialize};
 
