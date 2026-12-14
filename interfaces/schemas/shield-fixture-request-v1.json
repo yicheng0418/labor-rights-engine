@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "mode",
+    "scenario"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "mode": {
+      "const": "synthetic_fixture"
+    },
+    "scenario": {
+      "enum": [
+        "deadline_conflict",
+        "missing_evidence",
+        "partial_refund",
+        "feasible_task",
+        "uncertain_task"
+      ]
+    }
+  }
+}
