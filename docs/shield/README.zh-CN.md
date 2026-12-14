@@ -64,3 +64,7 @@
 
 ## 12. SHIELD-005A-2 AI调用合成场景（2026-12-14）
 [AI调用协议](ai-interface-v1.zh-CN.md)、[JSON接口](../../crates/lre-api/src/shield_fixture.rs)、本地stdio MCP工具 lre_demo_shield_audit 及 WASM demo_shield_json 已提交。五种固定虚构场景，512字节严格请求，不接收用户事实或审核标记；18项新增Rust测试及5项编译WASM场景，CI另核。未增加HTTP入口、真实用户服务或第三方AI平台部署。下一步005A-3本地中文合成报告与模型解释评估；真实事实接口及专业/隐私/资金门槛保留。
+
+
+## 13. SHIELD-005A-3 中文报告与模型解释评测（2026-12-14）
+[报告与评测协议](explanation-eval-v1.zh-CN.md)、[确定性渲染及17项结构化保真评分](../../crates/lre-api/src/shield_explain.rs)、本地评测CLI及[中文预览](../public-preview/shield-demo.html)已提交。20项新增Rust测试、编译WASM报告测试，CI另核。五个固定合成开发场景，不是外部模型实测、自然语言语义评分或真实服务。下一步005A-4扩展独立合成留出集及模型对照实验；继续保留真实数据及资金门槛。
