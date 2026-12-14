@@ -84,3 +84,7 @@
 
 ## 17. SHIELD-005A-5C-1 侦探式调查与独立审核提案（2026-12-14）
 [调查协议](investigation-v0.1.zh-CN.md)、[原创研究Skill](../../skills/rights-investigation/SKILL.md)与[Human Network模块](../../crates/lre-human/src/investigation.rs)已提交。竞争解释、辨别性探针、权限/必要性/最小化门槛、独立有偿审核提案；15项合成测试，CI另核。未安装外部Skill，未发放实际凭证、派单、支付、认证或处理真实资料。5C-2仍需绑定当前FactSession授权、独立结算及安全审查。真实试点门槛不变。
+
+
+## 18. SHIELD-005A-5C-2 合成调查委托、事实审核与独立结算（2026-12-14）
+[独立审核网络协议](review-network-v0.1.zh-CN.md)及[Rust模块](../../crates/lre-human/src/review_network.rs)已提交；24项合成测试，CI另核。五种角色句柄、当前世代绑定、劳动者另行委托、审核者自愿接受及独立审核、固定费率/模拟预留、HN-002E独立核算及冻结新增承诺。不以审核结果扣减确认报酬；仍是单审核员合成内存流程，无真实身份、来源认证、资金支付、持久化或取消后预算释放。5C-3压力测试与跨任务账务/安全审核；真实试点门槛不变。
