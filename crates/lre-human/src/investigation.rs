@@ -31,7 +31,8 @@ pub struct Finding{pub hypothesis_id:String,pub fit:Fit,pub contradicting_probes
 pub struct Candidate{pub probe_id:String,pub separating_pairs:u32,pub minutes:u32}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Report{
-    pub findings:Vec<Finding>,pub candidates:Vec<Candidate>,pub disputed_probes:Vec<String>,
+    pub fact_id:String,pub revision:u32,
+    pub findings:Vec<Finding>,pub candidates:Vec<Candidate>,pub disputed_probes:Vec<String>,pub blocked_probes:Vec<String>,
     /// If all listed explanations fail, broaden hypotheses; never select a winner by default.
     pub all_listed_contradicted:bool,
     /// An investigation report cannot promote a fact or establish legal liability.
@@ -40,6 +41,7 @@ pub struct Report{
 fn token(s:&str)->bool{!s.is_empty()&&s.len()<=64&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))}
 fn known(o:Observation)->Option<Prediction>{match o{Observation::ReviewedYes=>Some(Prediction::Yes),Observation::ReviewedNo=>Some(Prediction::No),_=>None}}
 fn opposite(a:Prediction,b:Prediction)->bool{matches!((a,b),(Prediction::Yes,Prediction::No)|(Prediction::No,Prediction::Yes))}
+fn permitted(p:&Probe)->bool{p.permission==Check::Confirmed&&p.necessary==Check::Confirmed&&p.minimized==Check::Confirmed}
 fn prediction(h:&Hypothesis,id:&str)->Prediction{h.predictions.get(id).copied().unwrap_or(Prediction::Unspecified)}
 pub fn plan(i:&Input)->Result<Report,Error>{
     if i.mode!=Mode::Synthetic{return Err(Error::RealDataDisabled);}
@@ -57,13 +59,13 @@ pub fn plan(i:&Input)->Result<Report,Error>{
         if !token(&h.id){return Err(Error::InvalidInput);}
         if !ids.insert(h.id.as_str()){return Err(Error::DuplicateId);}
         if h.predictions.keys().any(|k|!probes.contains_key(k.as_str())){return Err(Error::UnknownProbe);}
-        let conflicts:Vec<_>=i.probes.iter().filter(|p|known(p.observation).is_some_and(|v|opposite(v,prediction(h,&p.id)))).map(|p|p.id.clone()).collect();
+        let conflicts:Vec<_>=i.probes.iter().filter(|p|permitted(p)&&known(p.observation).is_some_and(|v|opposite(v,prediction(h,&p.id)))).map(|p|p.id.clone()).collect();
         let fit=if conflicts.is_empty(){survivors.push(h);Fit::NotExcluded}else{Fit::ConditionallyContradicted};
         findings.push(Finding{hypothesis_id:h.id.clone(),fit,contradicting_probes:conflicts});
     }
     let mut candidates=Vec::new();
     for p in &i.probes{
-        if known(p.observation).is_some()||p.permission!=Check::Confirmed||p.necessary!=Check::Confirmed||p.minimized!=Check::Confirmed{continue;}
+        if known(p.observation).is_some()||!permitted(p){continue;}
         let mut pairs=0;
         for (j,a) in survivors.iter().enumerate(){for b in survivors.iter().skip(j+1){
             if opposite(prediction(a,&p.id),prediction(b,&p.id)){pairs+=1;}
@@ -72,7 +74,7 @@ pub fn plan(i:&Input)->Result<Report,Error>{
     }
     // Lexicographic planning heuristic, not probability, optimality or truth score.
     candidates.sort_by(|a,b|b.separating_pairs.cmp(&a.separating_pairs).then(a.minutes.cmp(&b.minutes)).then(a.probe_id.cmp(&b.probe_id)));
-    Ok(Report{findings,candidates,disputed_probes:i.probes.iter().filter(|p|p.observation==Observation::Disputed).map(|p|p.id.clone()).collect(),
+    Ok(Report{fact_id:i.fact_id.clone(),revision:i.revision,findings,candidates,blocked_probes:i.probes.iter().filter(|p|!permitted(p)).map(|p|p.id.clone()).collect(),disputed_probes:i.probes.iter().filter(|p|p.observation==Observation::Disputed).map(|p|p.id.clone()).collect(),
         all_listed_contradicted:survivors.is_empty(),fact_promotion_authorized:false})
 }
 /// Separate paid review proposal; no authority to issue a fact-session review ticket.
@@ -117,6 +119,7 @@ mod tests{
     #[test]fn source_required(){let mut i=sample();i.probes[0].observation=Observation::ReviewedYes;assert_eq!(plan(&i),Err(Error::UnreviewedSource));}
     #[test]fn disputed_not_resolved_by_vote(){let mut i=sample();i.probes[0].observation=Observation::Disputed;let r=plan(&i).unwrap();assert_eq!(r.disputed_probes,vec!["a".to_string()]);assert!(r.findings.iter().all(|f|f.fit==Fit::NotExcluded));}
     #[test]fn permission_and_minimization_gate(){let mut i=sample();i.probes[0].permission=Check::Unknown;i.probes[1].minimized=Check::Refuted;assert!(plan(&i).unwrap().candidates.is_empty());}
+    #[test]fn unauthorized_reviewed_observation_not_used(){let mut i=sample();i.probes[0].observation=Observation::ReviewedYes;i.probes[0].source_ref=Some("src".into());i.probes[0].permission=Check::Refuted;let r=plan(&i).unwrap();assert!(r.findings.iter().all(|f|f.fit==Fit::NotExcluded));assert_eq!(r.blocked_probes,vec!["a".to_string()]);assert_eq!(r.revision,1);}
     #[test]fn unspecified_not_opposite(){let mut i=sample();for h in &mut i.hypotheses{h.predictions.insert("a".into(),Prediction::Unspecified);}assert!(plan(&i).unwrap().candidates.iter().all(|p|p.probe_id!="a"));}
     #[test]fn all_contradicted_no_winner(){let mut i=sample();i.probes[0].observation=Observation::ReviewedYes;i.probes[1].observation=Observation::ReviewedNo;for p in &mut i.probes{p.source_ref=Some("src".into());}let r=plan(&i).unwrap();assert!(r.all_listed_contradicted);assert!(r.candidates.is_empty());assert!(!r.fact_promotion_authorized);}
     #[test]fn duplicate_unknown_and_real_rejected(){let mut i=sample();i.hypotheses.push(i.hypotheses[0].clone());assert_eq!(plan(&i),Err(Error::DuplicateId));let mut i=sample();i.hypotheses[0].predictions.insert("z".into(),Prediction::Yes);assert_eq!(plan(&i),Err(Error::UnknownProbe));i.mode=Mode::Real;assert_eq!(plan(&i),Err(Error::RealDataDisabled));}
