@@ -14,7 +14,7 @@ pub struct SourceSegment{pub id:String,pub text:String}
 pub enum Field{
     RecruitmentFeeRequested,RecruitmentFeePaid,PromisedMonthlyPay,ReportedPayReceived,
     RefundPromised,RefundReceived,EmploymentEnded,RefundDispute,DocumentReceived,
-    PayPeriod,PayBasis,PaymentRecipient,PromisedPayAmount,ReportedPayAmount,
+    PayPeriod,PayBasis,PaymentRecipient,PromisedPayAmount,ReportedPayAmount,DocumentDeadline,
 }
 #[derive(Debug,Clone,Copy,PartialEq,Eq,Deserialize)]
 #[serde(rename_all="snake_case")]
