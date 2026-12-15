@@ -34,16 +34,20 @@ pub struct AdapterDescriptor {
 
 impl AdapterDescriptor {
     fn valid(&self) -> bool {
-        valid_label(&self.provider_id) && valid_label(&self.model_id)
+        valid_label(&self.provider_id) && valid_model_id(&self.model_id)
     }
 }
 
 fn valid_label(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 64
-        && s.bytes().all(|b| {
-            b.is_ascii_alphanumeric() || b"._-".contains(&b)
-        })
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+}
+
+fn valid_model_id(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 128
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-/:".contains(&b))
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -81,40 +85,6 @@ pub struct TokenUsage {
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub source: UsageSource,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AdapterReply {
-    // This struct deliberately does not derive Clone: raw output is moved
-    // through validation and is never included in metrics or debug output.
-    pub provider_latency_ms: Option<u64>,
-    pub usage: Option<TokenUsage>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AdapterError {
-    Unavailable,
-    Timeout,
-    RateLimited,
-    Rejected,
-    Transport,
-    InvalidConfiguration,
-    Internal,
-}
-
-pub struct RawAdapterReply {
-    pub output: Vec<u8>,
-    pub provider_latency_ms: Option<u64>,
-    pub usage: Option<TokenUsage>,
-}
-
-impl RawAdapterReply {
-    pub fn metadata(self) -> AdapterReply {
-        AdapterReply {
-            provider_latency_ms: self.provider_latency_ms,
-            usage: self.usage,
-        }
-    }
 }
 
 pub trait ModelAdapter: Send + Sync {
@@ -644,6 +614,15 @@ mod tests {
             .unwrap();
         assert_eq!(result.metrics.cost_estimate, None);
         assert_eq!(result.metrics.provider_reported_latency_ms, None);
+    }
+
+    #[test]
+    fn namespaced_model_ids_are_allowed() {
+        let a = ReplayAdapter::responding(
+            descriptor(ModelTier::LocalSmall, "local", "Qwen/Qwen3-8B"),
+            reply(valid_output(), UsageSource::Synthetic),
+        );
+        assert!(ModelExecutor.execute(&a, "task-1", &segments(), None).is_ok());
     }
 
     #[test]
