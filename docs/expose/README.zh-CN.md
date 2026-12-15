@@ -50,3 +50,7 @@ crates/lre-core/src/expose.rs，仅Synthetic模式。一个虚构求职者的一
 
 ## 8. EXPOSE-005 专业调查与内部审核（2026-12-15）
 [报告协议](report-v0.1.zh-CN.md)及[Rust模块](../../crates/lre-human/src/expose_report.rs)已提交。固定统计报告、精确分母、反证及限制、待论证制度议题、六角色、方法/法律/隐私三审、明确否决、版本替换及过期/撤销、答复机会与纠错检查；20项合成测试，CI另核。仅内部合成批准，无真实数据、人员认证、专业审核、公开发布或自动政策结论。EXPOSE-006先做准入及合成全链路验收，所有真实服务门槛不变。
+
+
+## 9. EXPOSE-006A 全链路合成验收及准入清单（2026-12-15）
+[验收及准入协议](acceptance-v0.1.zh-CN.md)、[跨模块集成测试](../../crates/lre-human/tests/expose_acceptance.rs)、[准入清单](../../crates/lre-human/src/expose_readiness.rs)已提交。30案共同样本六层核查、异常及1024人功能边界，12项真实服务准入模拟检查；20项新增Rust测试，CI另核。Real模式和公开发布仍关闭，模拟通过不授权真实服务；真实准入材料未获独立核验。下一步EXPOSE-006B合成用户端及威胁模型，Shield资金总账及CRE路线仍待推进。
