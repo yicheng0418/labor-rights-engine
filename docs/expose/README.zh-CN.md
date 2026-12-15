@@ -58,3 +58,7 @@ crates/lre-core/src/expose.rs，仅Synthetic模式。一个虚构求职者的一
 
 ## 10. EXPOSE-006B 普惠用户端合成预览（2026-12-15）
 [用户端协议及威胁模型](user-preview-v0.1.zh-CN.md)、[预览页面](../public-preview/expose-demo.html)、[固定情景API](../../crates/lre-api/src/expose_fixture.rs)已提交。五种情景、两项重点数字及按需详情、中文证据清单、WASM本地计算、严格输入与安全渲染；9项API、2项WASM Rust及6项JS测试，CI另核。无真实资料入口、实际部署或独立可用性/安全验收。真实服务准入保持关闭。
+
+
+## 11. EXPOSE-006C 低门槛引导式交互（2026-12-15）
+[对话协议](guided-dialogue-v0.1.zh-CN.md)、[虚构对话页面](../public-preview/expose-guide.html)、[状态机](../public-preview/expose-dialogue.mjs)已提交。固定口语陈述，最多两次选择，未知与文书期限优先、返回和重选、固定情景连接WASM；11项Node测试，CI另核。无真实文本、模型、资料或正式部署，未完成真实浏览器和无障碍验收。006D继续可用性及安全测试与授权设计，真实服务仍关闭。
