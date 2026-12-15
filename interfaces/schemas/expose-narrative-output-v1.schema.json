@@ -45,6 +45,7 @@
     "field": {
       "type": "string",
       "enum": [
+        "document_deadline",
         "document_received",
         "employment_ended",
         "pay_basis",
