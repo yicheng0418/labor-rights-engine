@@ -68,6 +68,12 @@ fn source_map(segments:&[SourceSegment])->Result<BTreeMap<&str,&str>,Error>{
     }
     Ok(map)
 }
+/// Validate host-owned task identity and source segments before any model call.
+pub fn validate_request_context(task_id:&str,segments:&[SourceSegment])->Result<(),Error>{
+    if !token(task_id){return Err(Error::InvalidToken);}
+    source_map(segments).map(|_|())
+}
+
 fn check_evidence<'a>(evidence:&'a [Evidence],sources:&BTreeMap<&str,&str>,value:Option<&str>)->Result<(),Error>{
     if evidence.is_empty()||evidence.len()>8{return Err(Error::MissingEvidence);}
     let mut seen=BTreeSet::new();let mut value_found=value.is_none();
