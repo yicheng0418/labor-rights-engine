@@ -8,6 +8,7 @@ pub mod expose_investigation;
 pub mod expose_report;
 pub mod expose_readiness;
 pub mod expose_narrative;
+pub mod expose_contract;
 pub mod review_network;
 use lre_core::procedure::Date;
 use std::collections::BTreeSet;
