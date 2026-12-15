@@ -11,7 +11,7 @@ REFERENCE = ROOT / "interfaces/examples/expose-narrative-reference-output-v1.jso
 FIELDS = {
     "recruitment_fee_requested", "recruitment_fee_paid", "promised_monthly_pay",
     "reported_pay_received", "refund_promised", "refund_received", "employment_ended",
-    "refund_dispute", "document_received", "pay_period", "pay_basis", "payment_recipient", "promised_pay_amount", "reported_pay_amount",
+    "refund_dispute", "document_received", "pay_period", "pay_basis", "payment_recipient", "promised_pay_amount", "reported_pay_amount", "document_deadline",
 }
 POLARITIES = {"affirmed", "negated", "uncertain", "conflicting"}
 ATTRIBUTIONS = {"first_person", "third_party", "quoted", "unclear"}
