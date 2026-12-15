@@ -18,10 +18,10 @@
 - ModelRequest：宿主生成的结构化输入、固定版本提示词及输出上限。
 - RawAdapterReply：原始输出和可选usage/latency元数据。
 - ModelExecutor：输入边界检查、适配器调用、输出大小限制、EXPOSE-006F来源验证及指标计算。
-- AdapterRegistry：按宿主指定等级精确选择适配器。
+- AdapterRegistry：按宿主指定adapter_id精确选择适配器；同一能力等级可以注册多个不同供应商/模型。ModelTier只是能力等级元数据，不是唯一键。
 - ReplayAdapter：确定性本地回放，不访问任何模型或网络。
 
-模型等级为LocalSmall、HostedSmall、HostedLarge。这只是宿主配置标签，不代表任何实际模型能力排名。注册表不自动升级、不自动降级、不自动故障转移；缺少指定等级或适配器失败时明确返回错误。即使较小模型输出不合格，也不会自动把原始文本交给更大模型。若未来需要升级，必须由宿主重新评估任务并重新发起明确调用。
+模型等级为LocalSmall、HostedSmall、HostedLarge。这只是宿主配置标签，不代表任何实际模型能力排名。注册表使用稳定adapter_id寻址，因此可以并存多个同等级、不同供应商的模型。注册表不自动升级、不自动降级、不自动故障转移；缺少指定adapter_id或适配器失败时明确返回错误。即使较小模型输出不合格，也不会自动把原始文本交给更大模型。若未来需要升级，必须由宿主重新评估任务并重新发起明确调用。
 
 ## 3. 输入与安全边界
 调用前由宿主验证task_id及source segments：最多64段、每段最多2048字符，段落ID唯一且受限。输入只含schema_version、task_id、zh-CN语言标记、segment_id和原文。固定系统提示词版本为1，不拼接用户文本作为系统指令。输入序列化上限512KiB，输出上限复用006F的16KiB。
