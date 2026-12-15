@@ -14,8 +14,11 @@ export function viewFor(result,scenario){
   if(result?.ok!==true||!r||!scenarios.has(scenario)||r.scenario!==scenario||r.synthetic_only!==true||r.legal_determination!==false||r.real_service_authorized!==false||r.verified_claim_fen!==null||
       !Object.hasOwn(progress,r.progress)||typeof r.procedure_closed!=="boolean"||!Array.isArray(r.evidence_to_review)||r.evidence_to_review.length>20||
       r.evidence_to_review.some(x=>typeof x!=="string"||x.length>100))throw new Error("invalid report");
-  return {facts:[["原始收费",money(r.fee_fen)],["原收费观察未返还额",money(r.observed_unreturned_fen)],
+  const facts=[["原始收费",money(r.fee_fen)],["原收费观察未返还额",money(r.observed_unreturned_fen)],
     ["同口径月基薪差额",money(r.monthly_base_difference_fen)],["累计退款目标",money(r.target_fen)],
-    ["匹配目标的实际到账",money(r.matched_to_target_fen)],["目标尚未匹配金额",money(r.target_remaining_fen)]],
-    evidence:[...r.evidence_to_review],progress:(r.procedure_closed?"本例有办结记录；":"本例未提供办结记录；")+progress[r.progress]+"。"};
+    ["匹配目标的实际到账",money(r.matched_to_target_fen)],["目标尚未匹配金额",money(r.target_remaining_fen)]];
+  const primaryIndices=scenario==="recruitment_fee"?[0,1]:scenario==="pay_promise"?[2,0]:[4,5];
+  const headline=scenario==="recruitment_fee"?"先核对收费与合同是否有关，以及收费对应的服务。":scenario==="pay_promise"?"先比较同岗位、同工时的固定月工资，不直接认定欠薪。":(r.procedure_closed?"本例有办结记录；":"本例未提供办结记录；")+progress[r.progress]+"。";
+  return {facts,primary:primaryIndices.map(i=>facts[i]),other:facts.filter((_,i)=>!primaryIndices.includes(i)),
+    evidence:[...r.evidence_to_review],progress:headline};
 }
