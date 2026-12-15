@@ -188,6 +188,14 @@ pub enum ExecutionError {
     DuplicateTier(ModelTier),
 }
 
+impl std::fmt::Display for ExecutionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "model execution failed: {self:?}")
+    }
+}
+
+impl std::error::Error for ExecutionError {}
+
 pub struct ModelExecutor;
 
 impl ModelExecutor {
