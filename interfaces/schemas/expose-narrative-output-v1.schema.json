@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/yicheng0418/labor-rights-engine/blob/main/interfaces/schemas/expose-narrative-output-v1.schema.json",
+  "title": "EXPOSE Narrative Extraction Output v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "facts",
+    "abstentions",
+    "open_questions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$"
+    },
+    "facts": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/fact"
+      }
+    },
+    "abstentions": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/abstention"
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/question"
+      }
+    }
+  },
+  "$defs": {
+    "field": {
+      "type": "string",
+      "enum": [
+        "recruitment_fee_requested",
+        "recruitment_fee_paid",
+        "promised_monthly_pay",
+        "reported_pay_received",
+        "refund_promised",
+        "refund_received",
+        "employment_ended",
+        "refund_dispute",
+        "document_received",
+        "pay_period",
+        "pay_basis",
+        "payment_recipient"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "segment_id",
+        "quote"
+      ],
+      "properties": {
+        "segment_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$"
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "value_text",
+        "polarity",
+        "attribution",
+        "temporal",
+        "evidence"
+      ],
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/field"
+        },
+        "value_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "polarity": {
+          "type": "string",
+          "enum": [
+            "affirmed",
+            "negated",
+            "uncertain",
+            "conflicting"
+          ]
+        },
+        "attribution": {
+          "type": "string",
+          "enum": [
+            "first_person",
+            "third_party",
+            "quoted",
+            "unclear"
+          ]
+        },
+        "temporal": {
+          "type": "string",
+          "enum": [
+            "past",
+            "present",
+            "future",
+            "unclear"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      }
+    },
+    "abstention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "reason",
+        "evidence"
+      ],
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/field"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "ambiguous",
+            "insufficient_context",
+            "conflicting_statements",
+            "unsupported_expression"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "reason",
+        "evidence"
+      ],
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/field"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "amount_basis_unclear",
+            "period_unclear",
+            "event_linkage_unclear",
+            "speaker_unclear",
+            "receipt_status_unclear",
+            "other"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      }
+    }
+  }
+}
