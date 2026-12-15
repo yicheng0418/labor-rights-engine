@@ -74,3 +74,7 @@ crates/lre-core/src/expose.rs，仅Synthetic模式。一个虚构求职者的一
 
 ## 14. EXPOSE-006F 模型输出契约与离线评测（2026-12-15）
 [模型输出协议](model-output-contract-v0.1.zh-CN.md)、[受限提示词](model-instruction-v1.zh-CN.md)、[输入/输出JSON Schema](../../interfaces/schemas/expose-narrative-input-v1.schema.json)及[输出Schema](../../interfaces/schemas/expose-narrative-output-v1.schema.json)、[15例合成评测集](../../interfaces/examples/expose-narrative-eval-v1.jsonl)、[Rust校验器](../../crates/lre-human/src/expose_contract.rs)已提交。模型只返回逐字来源支持的原文候选，不返回数值换算、核实状态或法律结论；支持多笔独立陈述、未知/否定/引述、周期不明及提示注入拒绝。30项Rust测试和Python结构/来源冒烟测试接入CI，结果另核。没有调用模型、API、真实资料或模型准确率结果。下一步006G本地模拟适配器及成本/延迟基准，真实服务仍关闭。
+
+
+## 15. EXPOSE-006G 模型适配器与本地成本基准（2026-12-15）
+[适配器协议与限制](model-adapter-v0.1.zh-CN.md)、[Rust crate](../../crates/lre-model/src/lib.rs)及[本地回放基准](../../crates/lre-model/examples/replay_benchmark.rs)已提交。统一ModelAdapter、固定提示词版本、宿主输入校验、输出限额、006F来源验证、显式模型等级注册表、整数微美元价格估算及usage来源标记；17项适配器测试，另运行100次本地回放。无真实模型、供应商SDK、API密钥、网络调用、真实推理延迟、真实价格或准确率测量；不自动升级/降级/fallback。同步接口暂不具备可强制中断任意阻塞调用的通用硬超时。下一步006H独立盲测集、红队用例及真实适配器安全准入规范；真实服务仍关闭。
