@@ -13,6 +13,7 @@ pub mod fact_session;
 pub mod expose;
 pub mod expose_graph;
 pub mod remedy;
+pub mod expose_cohort;
 use std::collections::BTreeSet;
 
 /// All amounts in CNY fen; one input covers one worker, payer and pay period.
