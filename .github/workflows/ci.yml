@@ -23,7 +23,7 @@ jobs:
       - run: node --test docs/public-preview/calculator.test.mjs docs/public-preview/expose-view.test.mjs docs/public-preview/expose-dialogue.test.mjs
 
   wasm-preview:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
