@@ -35,14 +35,14 @@ pub struct Input{
 pub enum Progress{Unknown,NoReceipt,Partial,Met,AboveTarget}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Issue{TrackInventoryUnknown,TrackIdentityUnknown,MilestoneUnknown,CurrentUnknown,HandoffUnknown,
-    TargetUnknown,TargetEffectUnknown,TargetBasisUnknown,TargetUnlinked,TargetAboveFee,CashIncomplete,ReceiptAboveTarget}
+    TargetUnknown,TargetEffectUnknown,TargetBasisUnknown,TargetUnlinked,TargetAboveFee,CashIncomplete,ReceiptAboveTarget,UntrackedProcedureEvent,ProcedureCoverageIncomplete}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct TrackView{pub id:String,pub channel:Channel,pub current:Option<Stage>,pub reviewed_events:Vec<String>,pub held_events:Vec<String>}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Report{
     pub case_id:String,pub revision:u32,pub as_of:Date,pub fee_id:String,
     pub tracks:Vec<TrackView>,pub reviewed_handoffs:Vec<Handoff>,pub held_handoffs:Vec<Handoff>,
-    pub issues:Vec<Issue>,pub original_fee_fen:Option<i64>,pub matched_receipt_subtotal_fen:Option<i64>,
+    pub issues:Vec<Issue>,pub untracked_procedure_events:Vec<String>,pub first_reviewed_submission:Option<Date>,pub elapsed_calendar_days_as_of:Option<u32>,pub original_fee_fen:Option<i64>,pub matched_receipt_subtotal_fen:Option<i64>,
     pub observed_unreturned_fen:Option<i64>,pub reviewed_cumulative_target_fen:Option<i64>,
     pub matched_to_target_fen:Option<i64>,pub target_remaining_fen:Option<i64>,pub progress:Progress,
     pub legal_entitlement_fen:Option<i64>,
@@ -54,6 +54,12 @@ fn token(s:&str)->bool{!s.is_empty()&&s.len()<=64&&s.bytes().all(|b|b.is_ascii_a
 fn get<T>(f:&Fact<T>)->Option<&T>{match f{Fact::Reviewed{value,source} if token(source)=>Some(value),_=>None}}
 fn confirmed(c:&Confirmation)->bool{matches!(c,Confirmation::Confirmed{source} if token(source))}
 fn issue(v:&mut Vec<Issue>,x:Issue){if !v.contains(&x){v.push(x);}}
+fn ordinal(d:Date)->u32{
+    let (y,m,day)=d.parts();let y=u32::from(y);let prev=y-1;
+    let cumulative=[0,31,59,90,120,151,181,212,243,273,304,334];
+    let leap=y%4==0&&(y%100!=0||y%400==0);
+    prev*365+prev/4-prev/100+prev/400+cumulative[usize::from(m)-1]+u32::from(day)+u32::from(leap&&m>2)
+}
 fn compatible(s:Stage,k:g::Kind)->bool{
     match s{
         Stage::Submitted=>k==g::Kind::Complaint,
@@ -121,6 +127,17 @@ pub fn audit(i:&Input)->Result<Report,Error>{
             reviewed_handoffs.push(h.clone());
         }else{issue(&mut issues,Issue::HandoffUnknown);held_handoffs.push(h.clone());}
     }
+    let mut untracked_procedure_events:Vec<_>=i.graph.events.iter().filter(|e|
+        matches!(e.kind,g::Kind::Complaint|g::Kind::Decision|g::Kind::Execution)&&
+        direct(&graph,&e.id,&fee.id)&&!milestones.contains(e.id.as_str())).map(|e|e.id.clone()).collect();
+    untracked_procedure_events.sort();
+    if !untracked_procedure_events.is_empty(){issue(&mut issues,Issue::UntrackedProcedureEvent);}
+    let procedure_complete=confirmed(&i.track_inventory)&&untracked_procedure_events.is_empty()&&
+        !issues.iter().any(|x|matches!(x,Issue::TrackIdentityUnknown|Issue::MilestoneUnknown|Issue::HandoffUnknown));
+    if !procedure_complete{issue(&mut issues,Issue::ProcedureCoverageIncomplete);}
+    let first_reviewed_submission=admitted.iter().filter(|(_,(_,stage))|*stage==Stage::Submitted)
+        .filter_map(|(id,_)|get(&events[*id].date).copied()).min();
+    let elapsed_calendar_days_as_of=first_reviewed_submission.filter(|_|procedure_complete).map(|d|ordinal(graph.as_of)-ordinal(d));
     let original=line.map(|l|l.paid_fen);
     let receipt=line.map(|l|l.matched_refunds_fen);
     let balance=line.and_then(|l|l.observed_balance_fen);
@@ -136,7 +153,7 @@ pub fn audit(i:&Input)->Result<Report,Error>{
         if !linked{issue(&mut issues,Issue::TargetUnlinked);}
         let bounded=original.is_some_and(|v|t.cumulative_refund_fen<=v);
         if original.is_some_and(|v|t.cumulative_refund_fen>v){issue(&mut issues,Issue::TargetAboveFee);}
-        if confirmed(&t.current_effect)&&confirmed(&t.cumulative_same_basis)&&linked&&bounded&&confirmed(&i.track_inventory){
+        if confirmed(&t.current_effect)&&confirmed(&t.cumulative_same_basis)&&linked&&bounded&&procedure_complete{
             target=Some(t.cumulative_refund_fen);
         }
     }else{issue(&mut issues,Issue::TargetUnknown);}
@@ -147,7 +164,7 @@ pub fn audit(i:&Input)->Result<Report,Error>{
     };
     tracks.sort_by(|a,b|a.id.cmp(&b.id));
     Ok(Report{case_id:graph.case_id,revision:graph.revision,as_of:graph.as_of,fee_id:fee.id.clone(),
-        tracks,reviewed_handoffs,held_handoffs,issues,original_fee_fen:original,matched_receipt_subtotal_fen:receipt,
+        tracks,reviewed_handoffs,held_handoffs,issues,untracked_procedure_events,first_reviewed_submission,elapsed_calendar_days_as_of,original_fee_fen:original,matched_receipt_subtotal_fen:receipt,
         observed_unreturned_fen:balance,reviewed_cumulative_target_fen:target,matched_to_target_fen:matched,
         target_remaining_fen:remaining,progress,legal_entitlement_fen:None})
 }
@@ -196,5 +213,8 @@ mod tests{
     #[test]fn duplicate_handoff_rejected(){let mut i=sample();i.handoffs.push(i.handoffs[0].clone());assert_eq!(audit(&i),Err(Error::DuplicateHandoff));}
     #[test]fn prior_refund_included_only_cumulative_basis(){let mut i=sample();i.graph.events.last_mut().unwrap().date=f(d(3));assert_eq!(audit(&i).unwrap().matched_to_target_fen,Some(300000));target(&mut i).cumulative_same_basis=Confirmation::Unknown;assert_eq!(audit(&i).unwrap().matched_to_target_fen,None);}
     #[test]fn reported_cash_not_counted(){let mut i=sample();i.graph.events.last_mut().unwrap().actual_cash_fen=Fact::Reported(300000);let r=audit(&i).unwrap();assert_eq!(r.matched_receipt_subtotal_fen,Some(0));assert_eq!(r.progress,Progress::Unknown);}
+    #[test]fn untracked_decision_blocks_target(){let mut i=sample();i.graph.events.push(event("new-decision",g::Kind::Decision,14));i.graph.links.push(link("new-decision"));let r=audit(&i).unwrap();assert_eq!(r.untracked_procedure_events,vec!["new-decision".to_string()]);assert_eq!(r.progress,Progress::Unknown);assert_eq!(r.elapsed_calendar_days_as_of,None);}
+    #[test]fn elapsed_days_only_with_complete_procedure(){let mut i=sample();let r=audit(&i).unwrap();assert_eq!(r.first_reviewed_submission,Some(d(2)));assert_eq!(r.elapsed_calendar_days_as_of,Some(13));i.track_inventory=Confirmation::Unknown;let r=audit(&i).unwrap();assert_eq!(r.first_reviewed_submission,Some(d(2)));assert_eq!(r.elapsed_calendar_days_as_of,None);}
+    #[test]fn calendar_arithmetic_leap_and_year_boundary(){assert_eq!(ordinal(Date::new(2024,3,1).unwrap())-ordinal(Date::new(2024,2,28).unwrap()),2);assert_eq!(ordinal(Date::new(2027,1,1).unwrap())-ordinal(Date::new(2026,12,31).unwrap()),1);}
     #[test]fn real_rejected(){let mut i=sample();i.graph.mode=Mode::Real;assert_eq!(audit(&i),Err(Error::RealDisabled));}
 }
