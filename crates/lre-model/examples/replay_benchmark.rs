@@ -36,6 +36,7 @@ fn load_fixture() -> Result<(String, Vec<SourceSegment>, Vec<u8>), Box<dyn Error
 
 fn run_tier(
     registry: &AdapterRegistry,
+    adapter_id: &str,
     tier: ModelTier,
     task_id: &str,
     segments: &[SourceSegment],
@@ -46,7 +47,7 @@ fn run_tier(
     let mut last = None;
     for _ in 0..iterations {
         last = Some(registry.execute(
-            tier,
+            adapter_id,
             &ModelExecutor,
             task_id,
             segments,
@@ -78,6 +79,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut registry = AdapterRegistry::default();
     let local = ReplayAdapter::responding(
         AdapterDescriptor {
+            adapter_id: "replay-local-small".into(),
             provider_id: "local-replay".into(),
             model_id: "small-fixture-v1".into(),
             tier: ModelTier::LocalSmall,
@@ -94,6 +96,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     let large = ReplayAdapter::responding(
         AdapterDescriptor {
+            adapter_id: "replay-hosted-large".into(),
             provider_id: "hosted-replay".into(),
             model_id: "large-fixture-v1".into(),
             tier: ModelTier::HostedLarge,
@@ -121,10 +124,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         "benchmark": "EXPOSE-006G local replay adapter",
         "mode": "synthetic_only",
         "task_id": task_id,
-        "registered_tiers": registry.registered_tiers().iter().map(|x| format!("{x:?}")).collect::<Vec<_>>(),
+        "registered_adapters": registry.registered_adapters().iter().map(|d| json!({"adapter_id":d.adapter_id,"provider_id":d.provider_id,"model_id":d.model_id,"tier":format!("{:?}",d.tier)})).collect::<Vec<_>>(),
         "results": [
-            run_tier(&registry, ModelTier::LocalSmall, &task_id, &segments, &hypothetical_pricing)?,
-            run_tier(&registry, ModelTier::HostedLarge, &task_id, &segments, &hypothetical_pricing)?
+            run_tier(&registry, "replay-local-small", ModelTier::LocalSmall, &task_id, &segments, &hypothetical_pricing)?,
+            run_tier(&registry, "replay-hosted-large", ModelTier::HostedLarge, &task_id, &segments, &hypothetical_pricing)?
         ],
         "automatic_fallback": false,
         "network_calls": 0,
