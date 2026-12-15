@@ -25,7 +25,7 @@ pub enum Relation{Concerns,Documents,Supersedes}
 pub struct Link{pub from_event:String,pub to_event:String,pub relation:Relation,pub review:Confirmation}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Input{
-    pub mode:Mode,pub case_id:String,pub funding_party:String,pub start:Date,pub as_of:Date,
+    pub mode:Mode,pub case_id:String,pub revision:u32,pub funding_party:String,pub start:Date,pub as_of:Date,
     pub events:Vec<Event>,pub links:Vec<Link>,
     pub fee_inventory:Confirmation,pub refund_inventory:Confirmation,
 }
@@ -42,8 +42,14 @@ pub struct PartyEdge{pub event_id:String,pub kind:Kind,pub from:String,pub to:St
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct FeeLine{pub event_id:String,pub paid_fen:i64,pub matched_refunds_fen:i64,pub observed_balance_fen:Option<i64>}
 #[derive(Debug,Clone,PartialEq,Eq)]
+pub struct Trace{
+    pub event_id:String,pub canonical_identity:Option<String>,pub identity_source:Option<String>,
+    pub date_source:Option<String>,pub parties_source:Option<String>,
+    pub cash_source:Option<String>,pub allocation_source:Option<String>,
+}
+#[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Report{
-    pub case_id:String,pub timeline:Vec<TimelineEntry>,pub undated_events:Vec<String>,
+    pub case_id:String,pub revision:u32,pub as_of:Date,pub traces:Vec<Trace>,pub timeline:Vec<TimelineEntry>,pub undated_events:Vec<String>,
     pub party_edges:Vec<PartyEdge>,pub direct_links:Vec<Link>,pub held_links:Vec<Link>,
     pub held:Vec<Held>,pub fee_lines:Vec<FeeLine>,
     pub reviewed_fee_subtotal_fen:i64,pub matched_refund_subtotal_fen:i64,
@@ -51,6 +57,7 @@ pub struct Report{
 }
 fn token(s:&str)->bool{!s.is_empty()&&s.len()<=64&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))}
 fn get<T>(f:&Fact<T>)->Option<&T>{match f{Fact::Reviewed{value,source} if token(source)=>Some(value),_=>None}}
+fn source<T>(f:&Fact<T>)->Option<String>{match f{Fact::Reviewed{source,..} if token(source)=>Some(source.clone()),_=>None}}
 fn confirmed(c:&Confirmation)->bool{matches!(c,Confirmation::Confirmed{source} if token(source))}
 fn known(e:&Event)->bool{get(&e.identity).is_some()}
 fn dated(e:&Event)->bool{get(&e.date).is_some()}
@@ -58,7 +65,7 @@ fn hold(v:&mut Vec<Held>,e:&Event,reason:Hold){v.push(Held{event_id:e.id.clone()
 fn sum(a:i64,b:i64)->Result<i64,Error>{a.checked_add(b).ok_or(Error::Overflow)}
 pub fn audit(i:&Input)->Result<Report,Error>{
     if i.mode!=Mode::Synthetic{return Err(Error::RealDisabled);}
-    if !token(&i.case_id)||!token(&i.funding_party)||i.start>i.as_of{return Err(Error::InvalidInput);}
+    if i.revision==0||!token(&i.case_id)||!token(&i.funding_party)||i.start>i.as_of{return Err(Error::InvalidInput);}
     if i.events.len()>MAX_EVENTS||i.links.len()>MAX_LINKS{return Err(Error::Limit);}
     let mut events=BTreeMap::new();let mut canonical=BTreeSet::new();
     let mut timeline=vec![];let mut undated=vec![];let mut edges=vec![];let mut held=vec![];
@@ -100,6 +107,27 @@ pub fn audit(i:&Input)->Result<Report,Error>{
             direct.push(l.clone());
         }else{held_links.push(l.clone());}
     }
+    // Supersession is a directed assertion, not an inferred relationship.
+    // Reject cycles among admitted supersession links, even when dates tie.
+    let mut indegree:BTreeMap<&str,usize>=events.keys().map(|k|(*k,0)).collect();
+    let mut outgoing:BTreeMap<&str,Vec<&str>>=BTreeMap::new();
+    for l in direct.iter().filter(|l|l.relation==Relation::Supersedes){
+        *indegree.get_mut(l.to_event.as_str()).ok_or(Error::InvalidLink)?+=1;
+        outgoing.entry(l.from_event.as_str()).or_default().push(l.to_event.as_str());
+    }
+    let mut ready:Vec<_>=indegree.iter().filter_map(|(k,v)|(*v==0).then_some(*k)).collect();
+    let mut visited=0;
+    while let Some(k)=ready.pop(){
+        visited+=1;
+        if let Some(next)=outgoing.get(k){for x in next{
+            let degree=indegree.get_mut(x).ok_or(Error::InvalidLink)?;
+            *degree-=1;if *degree==0{ready.push(x);}
+        }}
+    }
+    if visited!=events.len(){return Err(Error::InvalidLink);}
+    let traces=events.values().map(|e|Trace{event_id:e.id.clone(),canonical_identity:get(&e.identity).cloned(),
+        identity_source:source(&e.identity),date_source:source(&e.date),parties_source:source(&e.parties),
+        cash_source:source(&e.actual_cash_fen),allocation_source:source(&e.refund_of)}).collect();
     let mut fees:BTreeMap<&str,(i64,i64)>=BTreeMap::new();
     let mut complete=confirmed(&i.fee_inventory)&&confirmed(&i.refund_inventory);
     if !complete{held.push(Held{event_id:i.case_id.clone(),reason:Hold::Coverage});}
@@ -129,7 +157,7 @@ pub fn audit(i:&Input)->Result<Report,Error>{
         lines.push(FeeLine{event_id:id.into(),paid_fen:*f,matched_refunds_fen:*r,
             observed_balance_fen:complete.then_some(f-r)});
     }
-    Ok(Report{case_id:i.case_id.clone(),timeline,undated_events:undated,party_edges:edges,direct_links:direct,held_links,
+    Ok(Report{case_id:i.case_id.clone(),revision:i.revision,as_of:i.as_of,traces,timeline,undated_events:undated,party_edges:edges,direct_links:direct,held_links,
         held,fee_lines:lines,reviewed_fee_subtotal_fen:fee_total,matched_refund_subtotal_fen:refund_total,
         observed_balance_fen:complete.then_some(fee_total-refund_total),legal_entitlement_fen:None})
 }
@@ -144,7 +172,7 @@ mod tests{
     fn cash(id:&str,kind:Kind,day:u8,from:&str,to:&str,v:i64,target:Option<&str>)->Event{
         let mut a=e(id,kind,day,from,to);a.actual_cash_fen=f(v);if let Some(t)=target{a.refund_of=f(t.into());}a
     }
-    fn sample()->Input{Input{mode:Mode::Synthetic,case_id:"case".into(),funding_party:"worker".into(),start:d(1),as_of:d(15),
+    fn sample()->Input{Input{mode:Mode::Synthetic,case_id:"case".into(),revision:1,funding_party:"worker".into(),start:d(1),as_of:d(15),
         events:vec![e("ad",Kind::Advertisement,1,"A","worker"),cash("f1",Kind::Fee,2,"worker","B",1200000,None),
             cash("f2",Kind::Fee,3,"worker","C",800000,None),e("contract",Kind::Contract,4,"D","worker"),
             cash("r1",Kind::Refund,10,"B","worker",300000,Some("f1")),cash("r2",Kind::Refund,11,"E","worker",100000,Some("f2"))],
@@ -170,5 +198,8 @@ mod tests{
     #[test]fn reverse_duplicate_concerns_rejected(){let mut i=sample();i.links.push(Link{from_event:"ad".into(),to_event:"contract".into(),relation:Relation::Concerns,review:c()});assert_eq!(audit(&i),Err(Error::DuplicateLink));}
     #[test]fn decision_is_not_cash(){let mut i=sample();let mut x=e("decision",Kind::Decision,12,"D","worker");x.actual_cash_fen=f(300000);i.events.push(x);assert_eq!(audit(&i),Err(Error::InvalidCash));}
     #[test]fn unknown_date_keeps_refund_unallocated(){let mut i=sample();i.events[4].date=Fact::Unknown;let r=audit(&i).unwrap();assert_eq!(r.observed_balance_fen,None);assert!(r.undated_events.contains(&"r1".into()));}
+    #[test]fn source_trace_and_revision_preserved(){let mut i=sample();i.revision=7;let r=audit(&i).unwrap();assert_eq!(r.revision,7);let t=r.traces.iter().find(|x|x.event_id=="r1").unwrap();assert_eq!(t.cash_source.as_deref(),Some("fictional"));assert_eq!(t.canonical_identity.as_deref(),Some("canonical-r1"));assert_eq!(t.allocation_source.as_deref(),Some("fictional"));}
+    #[test]fn supersession_cycle_rejected(){let mut i=sample();i.events[3].date=f(d(1));i.links=vec![Link{from_event:"contract".into(),to_event:"ad".into(),relation:Relation::Supersedes,review:c()},Link{from_event:"ad".into(),to_event:"contract".into(),relation:Relation::Supersedes,review:c()}];assert_eq!(audit(&i),Err(Error::InvalidLink));}
+    #[test]fn supersession_backward_date_rejected(){let mut i=sample();i.links[0].from_event="ad".into();i.links[0].to_event="contract".into();i.links[0].relation=Relation::Supersedes;assert_eq!(audit(&i),Err(Error::InvalidLink));}
     #[test]fn real_rejected(){let mut i=sample();i.mode=Mode::Real;assert_eq!(audit(&i),Err(Error::RealDisabled));}
 }
