@@ -5,6 +5,7 @@ pub mod settlement;
 pub mod lcu;
 pub mod investigation;
 pub mod expose_investigation;
+pub mod expose_report;
 pub mod review_network;
 use lre_core::procedure::Date;
 use std::collections::BTreeSet;
