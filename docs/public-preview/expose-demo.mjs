@@ -25,4 +25,8 @@ try{
       }catch{clear();el("status").textContent="暂无法核查此虚构情景，请重试。";}
     });
   }
+  // Only fixed fictional scenario IDs from the guide; never interpret free text or URL queries.
+  const requested=location.hash.slice(1);
+  const selected=choices.find(b=>b.dataset.scenario===requested);
+  if(selected)selected.click();
 }catch{el("engine").textContent="本地模块未加载，暂不能计算；仍可查看基础信息。";}
