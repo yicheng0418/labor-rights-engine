@@ -87,6 +87,13 @@ pub struct TokenUsage {
     pub source: UsageSource,
 }
 
+/// Raw response is moved through validation and is never included in execution metrics.
+pub struct RawAdapterReply {
+    pub output: Vec<u8>,
+    pub provider_latency_ms: Option<u64>,
+    pub usage: Option<TokenUsage>,
+}
+
 pub trait ModelAdapter: Send + Sync {
     fn descriptor(&self) -> &AdapterDescriptor;
 
