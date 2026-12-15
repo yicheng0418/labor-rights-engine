@@ -14,8 +14,8 @@ pub struct Row{
 }
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Input{pub mode:Mode,pub frame:Frame,pub frame_review:Confirmation,pub rows:Vec<Row>}
-#[derive(Debug,Clone,Copy,PartialEq,Eq)]
-pub enum Error{RealDisabled,InvalidFrame,Limit,InvalidKey,DuplicateParticipant,DuplicateCase,DuplicateCashEvent,
+#[derive(Debug,Clone,PartialEq,Eq)]
+pub enum Error{RealDisabled,InvalidFrame,Limit,InvalidKey,DuplicateParticipant,DuplicateCase,DuplicateCashEvent,DuplicateProcedureEvent,DuplicateProcedureTrack,
     UnresolvedIdentity,ScopeMismatch,ContextMismatch,Remedy(r::Error),Context(e::Error),Overflow}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Hold{UnconfirmedFrame,SmallCohort,SmallCell,NoKnown,Concentrated}
@@ -83,7 +83,7 @@ pub fn summarize(i:&Input)->Result<Output<Aggregate>,Error>{
     if i.frame.start>i.frame.end||i.frame.end>i.frame.as_of{return Err(Error::InvalidFrame);}
     if i.rows.len()>MAX_ROWS{return Err(Error::Limit);}
     if !confirmed(&i.frame_review){return Ok(Output::Held(Hold::UnconfirmedFrame));}
-    let mut people=BTreeSet::new();let mut cases=BTreeSet::new();let mut cash=BTreeSet::new();let mut funding=BTreeSet::new();
+    let mut people=BTreeSet::new();let mut cases=BTreeSet::new();let mut cash=BTreeSet::new();let mut funding=BTreeSet::new();let mut procedure=BTreeSet::new();let mut track_keys=BTreeSet::new();
     let mut measures=vec![];
     for row in &i.rows{
         if !token(&row.participant_key){return Err(Error::InvalidKey);}
@@ -110,6 +110,12 @@ pub fn summarize(i:&Input)->Result<Output<Aggregate>,Error>{
                 if !cash.insert(k.as_str()){return Err(Error::DuplicateCashEvent);}
             }
         }
+        // Shared procedural decisions (e.g. collective cases) need a separate allocation model.
+        // Do not treat the same canonical procedural record as independent across cases.
+        for x in graph.events.iter().filter(|x|matches!(x.kind,g::Kind::Complaint|g::Kind::Decision|g::Kind::Execution)){
+            if let Some(k)=get(&x.identity){if !token(k){return Err(Error::InvalidKey);}if !procedure.insert(k.as_str()){return Err(Error::DuplicateProcedureEvent);}}
+        }
+        for t in &ri.tracks{if let Some(k)=get(&t.canonical_id){if !token(k){return Err(Error::InvalidKey);}if !track_keys.insert(k.as_str()){return Err(Error::DuplicateProcedureTrack);}}}
         let rr=r::audit(ri).map_err(Error::Remedy)?;
         let(mut party,mut base,mut auth,mut service)=(State::Unknown,State::Unknown,State::Unknown,State::Unknown);
         if let Some(ctx)=&row.context{
@@ -207,6 +213,10 @@ mod tests{
     #[test]fn unknown_cash_not_zero(){let mut i=sample(30);for x in &mut i.rows[..10]{x.remedy.graph.refund_inventory=Confirmation::Unknown;}let a=agg(&i);assert_eq!(value(a.target_met).unknown,10);assert!(matches!(a.amount_fulfillment,Output::Available(AmountRate{known:20,unknown:10,..})));}
     #[test]fn concentrated_amount_held(){let mut m:Vec<_>=(0..30).map(|_|Measures{party:State::Unknown,base:State::Unknown,auth:State::Unknown,service:State::Unknown,routes:State::Unknown,balance:State::Unknown,met:State::Unknown,closed_unmet:State::Unknown,amount:Some((10,20))}).collect();m[0].amount=Some((10000,20000));assert_eq!(amount_rate(&m),Ok(Output::Held(Hold::Concentrated)));}
     #[test]fn common_observation_date_required(){let mut i=sample(30);i.rows[0].remedy.graph.as_of=d(14);assert_eq!(summarize(&i),Err(Error::ScopeMismatch));}
+    #[test]fn duplicate_procedure_event_across_cases(){let mut i=sample(30);i.rows[1].remedy.graph.events[2].identity=i.rows[0].remedy.graph.events[2].identity.clone();assert_eq!(summarize(&i),Err(Error::DuplicateProcedureEvent));}
+    #[test]fn duplicate_procedure_track_across_cases(){let mut i=sample(30);i.rows[1].remedy.tracks[0].canonical_id=i.rows[0].remedy.tracks[0].canonical_id.clone();assert_eq!(summarize(&i),Err(Error::DuplicateProcedureTrack));}
+    #[test]fn unbound_context_stays_unknown(){let mut i=sample(30);for x in &mut i.rows[..10]{x.context.as_mut().unwrap().binding=Confirmation::Unknown;}assert_eq!(value(agg(&i).base_below_promise).unknown,10);}
+    #[test]fn positive_balance_not_target_failure(){let a=agg(&sample(30));assert_eq!(value(a.target_met).yes,15);assert_eq!(a.positive_observed_balance,Output::Held(Hold::SmallCell));}
     #[test]fn real_and_unconfirmed_frame(){let mut i=sample(30);i.frame_review=Confirmation::Unknown;assert_eq!(summarize(&i),Ok(Output::Held(Hold::UnconfirmedFrame)));i.mode=Mode::Real;assert_eq!(summarize(&i),Err(Error::RealDisabled));}
     #[test]fn conjunction_not_false_when_only_unknown(){assert_eq!(and(State::Yes,State::Unknown),State::Unknown);assert_eq!(and(State::No,State::Unknown),State::No);}
 }
