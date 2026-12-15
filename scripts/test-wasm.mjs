@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 const root=resolve("docs/public-preview/pkg");
-const {default:init,assess_reported_json,demo_shield_json,demo_shield_chinese_json}=await import(pathToFileURL(resolve(root,"lre_wasm.mjs")).href);
+const {default:init,assess_reported_json,demo_shield_json,demo_shield_chinese_json,demo_expose_json}=await import(pathToFileURL(resolve(root,"lre_wasm.mjs")).href);
 await init({module_or_path:readFileSync(resolve(root,"lre_wasm_bg.wasm"))});
 const sample=JSON.parse(readFileSync("interfaces/examples/reported-wage-request.json","utf8"));
 const assess=v=>JSON.parse(assess_reported_json(JSON.stringify(v)));
@@ -44,3 +44,19 @@ assert.ok(chinese({...fixture,scenario:"missing_evidence"}).report.text.includes
 assert.ok(chinese({...fixture,scenario:"partial_refund"}).report.text.includes("批准退款尚未匹配：30.00元"));
 assert.equal(chinese({...fixture,mode:"real"}).ok,false);
 console.log("Compiled WASM Chinese reports: five scenarios plus unknown/refund/real-mode checks passed");
+
+const expose=v=>JSON.parse(demo_expose_json(JSON.stringify(v)));
+const {viewFor,requestFor}=await import(pathToFileURL(resolve("docs/public-preview/expose-view.mjs")).href);
+for(const scenario of ["recruitment_fee","pay_promise","refund_unverified","partial_refund","target_met"]){
+  const result=expose(requestFor(scenario));assert.equal(result.ok,true);
+  const view=viewFor(result,scenario);assert.equal(view.facts.length,6);assert.ok(view.evidence.length>0);
+}
+const partial=expose(requestFor("partial_refund")).report;
+assert.equal(partial.observed_unreturned_fen,1700000);assert.equal(partial.target_remaining_fen,1200000);assert.equal(partial.procedure_closed,true);
+const unverified=expose(requestFor("refund_unverified")).report;
+assert.equal(unverified.observed_unreturned_fen,null);assert.equal(unverified.matched_to_target_fen,null);
+assert.equal(expose(requestFor("target_met")).report.observed_unreturned_fen,500000);
+assert.equal(expose(requestFor("pay_promise")).report.monthly_base_difference_fen,400000);
+assert.equal(expose({...requestFor("partial_refund"),mode:"real"}).ok,false);
+assert.equal(expose({...requestFor("partial_refund"),amount_fen:1}).ok,false);
+console.log("Compiled WASM Expose: five fictional journeys, view mapping and input boundaries passed");
