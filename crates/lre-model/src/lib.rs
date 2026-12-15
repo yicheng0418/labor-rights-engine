@@ -87,6 +87,17 @@ pub struct TokenUsage {
     pub source: UsageSource,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdapterError {
+    Unavailable,
+    Timeout,
+    RateLimited,
+    Rejected,
+    Transport,
+    InvalidConfiguration,
+    Internal,
+}
+
 /// Raw response is moved through validation and is never included in execution metrics.
 pub struct RawAdapterReply {
     pub output: Vec<u8>,
