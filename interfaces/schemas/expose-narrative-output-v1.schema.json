@@ -105,9 +105,10 @@
           "type": "string",
           "enum": [
             "affirmed",
+            "conflicting",
             "negated",
-            "uncertain",
-            "conflicting"
+            "retracted",
+            "uncertain"
           ]
         },
         "attribution": {
