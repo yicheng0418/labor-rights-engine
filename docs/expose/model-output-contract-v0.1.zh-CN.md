@@ -9,7 +9,7 @@ Host-owned segments → Model adapter (provider-neutral) → JSON Schema v1 → 
 
 ## 2. 输入输出边界
 输入schema：interfaces/schemas/expose-narrative-input-v1.schema.json。宿主提供schema_version、task_id、zh-CN语言标记和最多64个分段（每段最多2048字符），segment_id由宿主生成。没有用户ID、姓名、手机号、账户、文件或法律结论字段。段落内容始终是不可信数据，不是给模型执行的指令。
-输出schema：interfaces/schemas/expose-narrative-output-v1.schema.json。只允许facts、abstentions、open_questions三组输出。每个fact必须带字段、原始value_text、肯定/否定/不确定/冲突、陈述归属（本人/第三方/引述/不明）、时间关系和至少一条证据。value_text必须是证据引文的原样子串；证据引文必须逐字出现在宿主提供的对应段落中。无证据、来源不存在、虚构引文、字段越界、未知属性、模型自增置信度/核实状态/法律结论均拒绝。
+输出schema：interfaces/schemas/expose-narrative-output-v1.schema.json。只允许facts、abstentions、open_questions三组输出。每个fact必须带字段、原始value_text、肯定/否定/不确定/冲突/明确撤回、陈述归属（本人/第三方/引述/不明）、时间关系和至少一条证据。value_text必须是证据引文的原样子串；证据引文必须逐字出现在宿主提供的对应段落中。无证据、来源不存在、虚构引文、字段越界、未知属性、模型自增置信度/核实状态/法律结论均拒绝。
 金额只保留原文，不让模型换算人民币分、合并交易或计算债权；同一字段允许多个独立陈述，绝不自动求和。明确零、明确否定、不确定、没有提及必须区分。周期不清楚时使用promised_pay_amount/reported_pay_amount通用字段并提出period问题，不得填成月薪。退款承诺、引述的退款说法、本人确认到账是不同语义。收到文书不等于知道期限，模型不能编造截止日期。缺失字段不自动填零或否定。
 模型输出没有confidence、verified、legal_entitlement、debt_amount、case_won、employer_liability、deadline_date或自动指派字段。用户确认只代表“这是我的陈述”，不代表证据核实。Rust验证器只证明格式和引用来源，不能证明语义解释、陈述真伪或法律结论。
 
