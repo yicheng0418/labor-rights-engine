@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node --version
-      - run: node --test docs/public-preview/calculator.test.mjs
+      - run: node --test docs/public-preview/calculator.test.mjs docs/public-preview/expose-view.test.mjs
 
   wasm-preview:
     runs-on: ubuntu-latest
