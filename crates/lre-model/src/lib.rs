@@ -27,6 +27,7 @@ pub enum ModelTier {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdapterDescriptor {
+    pub adapter_id: String,
     pub provider_id: String,
     pub model_id: String,
     pub tier: ModelTier,
@@ -34,7 +35,7 @@ pub struct AdapterDescriptor {
 
 impl AdapterDescriptor {
     fn valid(&self) -> bool {
-        valid_label(&self.provider_id) && valid_model_id(&self.model_id)
+        valid_label(&self.adapter_id) && valid_label(&self.provider_id) && valid_model_id(&self.model_id)
     }
 }
 
@@ -184,8 +185,8 @@ pub enum ExecutionError {
     AdapterFailure(AdapterError),
     OutputTooLarge,
     ContractRejected(ContractError),
-    NoAdapterForTier(ModelTier),
-    DuplicateTier(ModelTier),
+    NoAdapterRegistered,
+    DuplicateAdapterId,
 }
 
 impl std::fmt::Display for ExecutionError {
@@ -277,10 +278,11 @@ fn elapsed_ms(start: Instant) -> u64 {
     u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Explicit tier registry. Selection is host-owned; no automatic escalation or fallback.
+/// Exact adapter registry. The host selects adapter_id; tier is descriptive metadata.
+/// Multiple providers/models may share the same tier. No automatic escalation or fallback.
 #[derive(Default)]
 pub struct AdapterRegistry {
-    adapters: BTreeMap<ModelTier, Arc<dyn ModelAdapter>>,
+    adapters: BTreeMap<String, Arc<dyn ModelAdapter>>,
 }
 
 impl AdapterRegistry {
@@ -292,16 +294,16 @@ impl AdapterRegistry {
         if !descriptor.valid() {
             return Err(ExecutionError::InvalidDescriptor);
         }
-        if self.adapters.contains_key(&descriptor.tier) {
-            return Err(ExecutionError::DuplicateTier(descriptor.tier));
+        if self.adapters.contains_key(&descriptor.adapter_id) {
+            return Err(ExecutionError::DuplicateAdapterId);
         }
-        self.adapters.insert(descriptor.tier, adapter);
+        self.adapters.insert(descriptor.adapter_id.clone(), adapter);
         Ok(())
     }
 
     pub fn execute(
         &self,
-        tier: ModelTier,
+        adapter_id: &str,
         executor: &ModelExecutor,
         task_id: &str,
         segments: &[SourceSegment],
@@ -309,13 +311,13 @@ impl AdapterRegistry {
     ) -> Result<ExecutionResult, ExecutionError> {
         let adapter = self
             .adapters
-            .get(&tier)
-            .ok_or(ExecutionError::NoAdapterForTier(tier))?;
+            .get(adapter_id)
+            .ok_or(ExecutionError::NoAdapterRegistered)?;
         executor.execute(adapter.as_ref(), task_id, segments, pricing)
     }
 
-    pub fn registered_tiers(&self) -> Vec<ModelTier> {
-        self.adapters.keys().copied().collect()
+    pub fn registered_adapters(&self) -> Vec<AdapterDescriptor> {
+        self.adapters.values().map(|a| a.descriptor().clone()).collect()
     }
 }
 
@@ -397,8 +399,9 @@ mod tests {
         .into_bytes()
     }
 
-    fn descriptor(tier: ModelTier, provider: &str, model: &str) -> AdapterDescriptor {
+    fn descriptor(adapter_id: &str, tier: ModelTier, provider: &str, model: &str) -> AdapterDescriptor {
         AdapterDescriptor {
+            adapter_id: adapter_id.into(),
             provider_id: provider.into(),
             model_id: model.into(),
             tier,
@@ -418,8 +421,13 @@ mod tests {
     }
 
     fn adapter(tier: ModelTier) -> ReplayAdapter {
+        let id = match tier {
+            ModelTier::LocalSmall => "replay-local-small",
+            ModelTier::HostedSmall => "replay-hosted-small",
+            ModelTier::HostedLarge => "replay-hosted-large",
+        };
         ReplayAdapter::responding(
-            descriptor(tier, "replay", "fixture-v1"),
+            descriptor(id, tier, "replay", "fixture-v1"),
             reply(valid_output(), UsageSource::Synthetic),
         )
     }
@@ -452,6 +460,7 @@ mod tests {
         assert!(!request.system_instruction.is_empty());
         assert_eq!(request.system_instruction_version, "1");
         assert_eq!(a.descriptor().provider_id, "replay");
+        assert_eq!(a.descriptor().adapter_id, "replay-local-small");
     }
 
     #[test]
@@ -468,7 +477,7 @@ mod tests {
             }
         }
         let a = CountingAdapter {
-            descriptor: descriptor(ModelTier::LocalSmall, "replay", "counting-v1"),
+            descriptor: descriptor("counting", ModelTier::LocalSmall, "replay", "counting-v1"),
             calls: AtomicUsize::new(0),
         };
         let result = ModelExecutor.execute(&a, "invalid task id", &segments(), None);
@@ -479,7 +488,7 @@ mod tests {
     #[test]
     fn malformed_model_json_is_rejected() {
         let a = ReplayAdapter::responding(
-            descriptor(ModelTier::LocalSmall, "replay", "bad-json"),
+            descriptor("bad-json", ModelTier::LocalSmall, "replay", "bad-json"),
             reply(b"{not-json".to_vec(), UsageSource::Synthetic),
         );
         assert!(matches!(
@@ -494,7 +503,7 @@ mod tests {
             .unwrap()
             .replace("我找工作交了两万元", "我找工作交了九万元");
         let a = ReplayAdapter::responding(
-            descriptor(ModelTier::LocalSmall, "replay", "bad-evidence"),
+            descriptor("bad-evidence", ModelTier::LocalSmall, "replay", "bad-evidence"),
             reply(bad.into_bytes(), UsageSource::Synthetic),
         );
         assert!(matches!(
@@ -506,7 +515,7 @@ mod tests {
     #[test]
     fn output_size_is_bounded_before_json_parsing() {
         let a = ReplayAdapter::responding(
-            descriptor(ModelTier::LocalSmall, "replay", "oversize"),
+            descriptor("oversize", ModelTier::LocalSmall, "replay", "oversize"),
             reply(vec![b' '; MAX_OUTPUT_BYTES + 1], UsageSource::Synthetic),
         );
         assert_eq!(
@@ -518,7 +527,7 @@ mod tests {
     #[test]
     fn provider_failure_is_returned_without_retry() {
         let a = ReplayAdapter::failing(
-            descriptor(ModelTier::LocalSmall, "replay", "unavailable"),
+            descriptor("unavailable", ModelTier::LocalSmall, "replay", "unavailable"),
             AdapterError::Unavailable,
         );
         assert_eq!(
@@ -533,7 +542,7 @@ mod tests {
         registry.register(Arc::new(adapter(ModelTier::LocalSmall))).unwrap();
         registry.register(Arc::new(adapter(ModelTier::HostedLarge))).unwrap();
         let result = registry.execute(
-            ModelTier::HostedSmall,
+            "hosted-small",
             &ModelExecutor,
             "task-1",
             &segments(),
@@ -541,7 +550,7 @@ mod tests {
         );
         assert_eq!(
             result.unwrap_err(),
-            ExecutionError::NoAdapterForTier(ModelTier::HostedSmall)
+            ExecutionError::NoAdapterRegistered
         );
     }
 
@@ -549,13 +558,13 @@ mod tests {
     fn invalid_output_does_not_fallback_to_larger_tier() {
         let mut registry = AdapterRegistry::default();
         let bad = ReplayAdapter::responding(
-            descriptor(ModelTier::LocalSmall, "replay", "bad-small"),
+            descriptor("bad-small", ModelTier::LocalSmall, "replay", "bad-small"),
             reply(b"{}".to_vec(), UsageSource::Synthetic),
         );
         registry.register(Arc::new(bad)).unwrap();
         registry.register(Arc::new(adapter(ModelTier::HostedLarge))).unwrap();
         let result = registry.execute(
-            ModelTier::LocalSmall,
+            "bad-small",
             &ModelExecutor,
             "task-1",
             &segments(),
@@ -570,8 +579,24 @@ mod tests {
         registry.register(Arc::new(adapter(ModelTier::LocalSmall))).unwrap();
         assert_eq!(
             registry.register(Arc::new(adapter(ModelTier::LocalSmall))),
-            Err(ExecutionError::DuplicateTier(ModelTier::LocalSmall))
+            Err(ExecutionError::DuplicateAdapterId)
         );
+    }
+
+    #[test]
+    fn multiple_models_can_share_the_same_tier() {
+        let mut registry = AdapterRegistry::default();
+        let first = ReplayAdapter::responding(
+            descriptor("small-a", ModelTier::LocalSmall, "provider-a", "small-a-v1"),
+            reply(valid_output(), UsageSource::Synthetic),
+        );
+        let second = ReplayAdapter::responding(
+            descriptor("small-b", ModelTier::LocalSmall, "provider-b", "small-b-v1"),
+            reply(valid_output(), UsageSource::Synthetic),
+        );
+        registry.register(Arc::new(first)).unwrap();
+        registry.register(Arc::new(second)).unwrap();
+        assert_eq!(registry.registered_adapters().len(), 2);
     }
 
     #[test]
@@ -579,13 +604,13 @@ mod tests {
         let registry = AdapterRegistry::default();
         assert_eq!(
             registry.execute(
-                ModelTier::HostedLarge,
+                "not-registered",
                 &ModelExecutor,
                 "task-1",
                 &segments(),
                 None,
             ),
-            Err(ExecutionError::NoAdapterForTier(ModelTier::HostedLarge))
+            Err(ExecutionError::NoAdapterRegistered)
         );
     }
 
@@ -623,7 +648,7 @@ mod tests {
     #[test]
     fn missing_usage_never_fabricates_cost() {
         let a = ReplayAdapter::responding(
-            descriptor(ModelTier::LocalSmall, "replay", "no-usage"),
+            descriptor("no-usage", ModelTier::LocalSmall, "replay", "no-usage"),
             RawAdapterReply {
                 output: valid_output(),
                 provider_latency_ms: None,
@@ -645,7 +670,7 @@ mod tests {
     #[test]
     fn namespaced_model_ids_are_allowed() {
         let a = ReplayAdapter::responding(
-            descriptor(ModelTier::LocalSmall, "local", "Qwen/Qwen3-8B"),
+            descriptor("qwen-local", ModelTier::LocalSmall, "local", "Qwen/Qwen3-8B"),
             reply(valid_output(), UsageSource::Synthetic),
         );
         assert!(ModelExecutor.execute(&a, "task-1", &segments(), None).is_ok());
@@ -654,7 +679,7 @@ mod tests {
     #[test]
     fn invalid_adapter_metadata_is_rejected() {
         let a = ReplayAdapter::responding(
-            descriptor(ModelTier::LocalSmall, "bad provider", "model"),
+            descriptor("bad-metadata", ModelTier::LocalSmall, "bad provider", "model"),
             reply(valid_output(), UsageSource::Synthetic),
         );
         assert_eq!(
