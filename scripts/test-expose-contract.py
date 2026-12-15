@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+INPUT_SCHEMA = ROOT / "interfaces/schemas/expose-narrative-input-v1.schema.json"
 SCHEMA = ROOT / "interfaces/schemas/expose-narrative-output-v1.schema.json"
 CORPUS = ROOT / "interfaces/examples/expose-narrative-eval-v1.jsonl"
 REFERENCE = ROOT / "interfaces/examples/expose-narrative-reference-output-v1.jsonl"
@@ -34,6 +35,10 @@ def exact_keys(obj, expected, where):
     assert set(obj) == set(expected), f"{where}: keys must be exactly {sorted(expected)}"
 
 def check_schema():
+    input_schema = json.loads(INPUT_SCHEMA.read_text(encoding="utf-8"))
+    assert input_schema["additionalProperties"] is False
+    assert set(input_schema["required"]) == {"schema_version", "task_id", "language", "segments"}
+    assert input_schema["properties"]["segments"]["maxItems"] == 64
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     assert schema["$schema"].endswith("2020-12/schema")
     assert schema["additionalProperties"] is False
