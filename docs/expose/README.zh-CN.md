@@ -62,3 +62,7 @@ crates/lre-core/src/expose.rs，仅Synthetic模式。一个虚构求职者的一
 
 ## 11. EXPOSE-006C 低门槛引导式交互（2026-12-15）
 [对话协议](guided-dialogue-v0.1.zh-CN.md)、[虚构对话页面](../public-preview/expose-guide.html)、[状态机](../public-preview/expose-dialogue.mjs)已提交。固定口语陈述，最多两次选择，未知与文书期限优先、返回和重选、固定情景连接WASM；11项Node测试，CI另核。无真实文本、模型、资料或正式部署，未完成真实浏览器和无障碍验收。006D继续可用性及安全测试与授权设计，真实服务仍关闭。
+
+
+## 12. EXPOSE-006D 极简交互及可用性验收（2026-12-15）
+[可用性验收协议](usability-acceptance-v0.1.zh-CN.md)、[真实Chromium测试](../../scripts/test-expose-browser.py)已提交；修复窄屏大字、焦点、旧情景恢复、无脚本及加载失败/超时；9项浏览器测试接入编译WASM后的CI，结果另核。新增仅开发测试依赖，无实际招募、无正式部署或独立无障碍认证。用户实测方案及目标尚未验证；006E继续授权和最小化合成原型，真实服务仍关闭。
