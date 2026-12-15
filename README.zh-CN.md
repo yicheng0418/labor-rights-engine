@@ -27,4 +27,4 @@
 
 
 ## AI模型适配边界（EXPOSE-006G）
-[LRE-Expose模型适配器协议](docs/expose/model-adapter-v0.1.zh-CN.md)及[Rust crate](crates/lre-model/src/lib.rs)已建立provider-neutral接口、宿主显式等级路由、统一输出校验和本地合成回放。当前没有真实模型SDK、API密钥、网络调用或真实用户数据；不自动升级模型、不自动确认事实。真实模型适配、盲测、隐私安全审查和法律专业审核均未完成。
+[LRE-Expose模型适配器协议](docs/expose/model-adapter-v0.1.zh-CN.md)及[Rust crate](crates/lre-model/src/lib.rs)已建立provider-neutral接口、宿主按adapter_id显式路由（多个模型可共享同一等级）、统一输出校验和本地合成回放。当前没有真实模型SDK、API密钥、网络调用或真实用户数据；不自动升级模型、不自动确认事实。真实模型适配、盲测、隐私安全审查和法律专业审核均未完成。
