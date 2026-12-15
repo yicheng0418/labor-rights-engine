@@ -537,7 +537,7 @@ mod tests {
     }
 
     #[test]
-    fn explicit_tier_selection_does_not_escalate_automatically() {
+    fn explicit_adapter_selection_does_not_escalate_automatically() {
         let mut registry = AdapterRegistry::default();
         registry.register(Arc::new(adapter(ModelTier::LocalSmall))).unwrap();
         registry.register(Arc::new(adapter(ModelTier::HostedLarge))).unwrap();
@@ -574,7 +574,7 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_tier_registration_is_rejected() {
+    fn duplicate_adapter_id_registration_is_rejected() {
         let mut registry = AdapterRegistry::default();
         registry.register(Arc::new(adapter(ModelTier::LocalSmall))).unwrap();
         assert_eq!(
@@ -600,7 +600,7 @@ mod tests {
     }
 
     #[test]
-    fn unregistered_tier_is_not_silently_replaced() {
+    fn unregistered_adapter_is_not_silently_replaced() {
         let registry = AdapterRegistry::default();
         assert_eq!(
             registry.execute(
