@@ -11,7 +11,7 @@ REFERENCE = ROOT / "interfaces/examples/expose-narrative-reference-output-v1.jso
 FIELDS = {
     "recruitment_fee_requested", "recruitment_fee_paid", "promised_monthly_pay",
     "reported_pay_received", "refund_promised", "refund_received", "employment_ended",
-    "refund_dispute", "document_received", "pay_period", "pay_basis", "payment_recipient",
+    "refund_dispute", "document_received", "pay_period", "pay_basis", "payment_recipient", "promised_pay_amount", "reported_pay_amount",
 }
 POLARITIES = {"affirmed", "negated", "uncertain", "conflicting"}
 ATTRIBUTIONS = {"first_person", "third_party", "quoted", "unclear"}
@@ -116,6 +116,10 @@ def validate_output(output, case):
             assert any(f["polarity"] == expected["polarity"] for f in matches)
         if "attribution" in expected:
             assert any(f["attribution"] == expected["attribution"] for f in matches)
+    for expected in case.get("must_ask", []):
+        matches = [q for q in output["open_questions"] if q["field"] == expected["field"] and
+                   any(expected["quote"] in e["quote"] for e in q["evidence"])]
+        assert matches, f'{case["id"]}: missing open question {expected["field"]}: {expected["quote"]}'
     for rule in case["must_not_infer"]:
         if "forbid_fields" in rule:
             assert not any(f["field"] in rule["forbid_fields"] for f in facts)
