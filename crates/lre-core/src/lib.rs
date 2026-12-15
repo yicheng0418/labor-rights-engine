@@ -11,6 +11,7 @@ pub mod shield_workflow;
 pub mod fact_registry;
 pub mod fact_session;
 pub mod expose;
+pub mod expose_graph;
 use std::collections::BTreeSet;
 
 /// All amounts in CNY fen; one input covers one worker, payer and pay period.
