@@ -32,10 +32,27 @@ pub fn demo_shield_chinese_json(request:&str)->String{
         Err(code)=>json!({"ok":false,"error":code}).to_string(),
     }
 }
+/// Fixed fictional recruitment/remedy journey. No caller facts or storage.
+#[wasm_bindgen]
+pub fn demo_expose_json(request:&str)->String{
+    match lre_api::expose_fixture::evaluate_json(request.as_bytes()){
+        Ok(report)=>json!({"ok":true,"report":report}).to_string(),
+        Err(code)=>json!({"ok":false,"error":code}).to_string(),
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::Value;
+    #[test]fn expose_matches_native(){
+        let req=r#"{"schema_version":"1","mode":"synthetic_fixture","scenario":"partial_refund"}"#;
+        let r:Value=serde_json::from_str(&demo_expose_json(req)).unwrap();
+        assert_eq!(r["report"],serde_json::to_value(lre_api::expose_fixture::evaluate_json(req.as_bytes()).unwrap()).unwrap());
+    }
+    #[test]fn expose_rejects_private_fields_without_echo(){
+        let req=r#"{"schema_version":"1","mode":"synthetic_fixture","scenario":"partial_refund","name":"private-marker"}"#;
+        let r=demo_expose_json(req);assert!(!r.contains("private-marker"));assert_eq!(serde_json::from_str::<Value>(&r).unwrap()["ok"],false);
+    }
     const SAMPLE:&str=include_str!("../../../interfaces/examples/reported-wage-request.json");
     fn run(v:&str)->Value{serde_json::from_str(&assess_reported_json(v)).unwrap()}
     #[test]fn shield_chinese_matches_native(){
