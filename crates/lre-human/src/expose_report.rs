@@ -42,7 +42,7 @@ impl ResearchReport{
     /// A returned copy cannot be remotely recalled; the session must recheck on reuse.
     pub fn render_zh(&self)->String{
         fn day(d:Date)->String{let(y,m,d)=d.parts();format!("{y:04}-{m:02}-{d:02}")}
-        let mut s=format!("# 合成权益机制研究（内部研究，禁止直接公开）\n\n版本：{}；收费日期窗口：{} 至 {}；观察日：{}。\n样本：{} 位自愿合成参与者，每人一笔收费。\n\n## 一、事实与统计结果\n",self.version,day(self.frame.start),day(self.frame.end),day(self.frame.as_of),self.participants);
+        let mut s=format!("# 合成权益机制研究（内部研究，禁止直接公开）\n\n版本：{}；收费日期窗口：{} 至 {}；观察日：{}。\n样本：{} 位自愿合成参与者，每人一笔收费。\n统计协议：EXPOSE-004 v0.1；报告协议：EXPOSE-005 v0.1。\n\n## 一、事实与统计结果\n",self.version,day(self.frame.start),day(self.frame.end),day(self.frame.as_of),self.participants);
         for m in &self.metrics{
             match &m.value{
                 c::Output::Available(v)=>s.push_str(&format!("{} {}：确认存在{}、确认不存在{}、未知{}；已知比例{}/{}；未知敏感性范围{}/{}至{}/{}。\n",m.code,m.name,v.yes,v.no,v.unknown,v.known_only.0,v.known_only.1,v.lower.0,v.lower.1,v.upper.0,v.upper.1)),
@@ -127,7 +127,8 @@ impl Session{
         if v.version!=self.version{return Err(Error::Stale);}
         let d=self.draft.as_mut().ok_or(Error::WrongState)?;
         if v.reviewed_on<d.created_on||v.reviewed_on>on||v.valid_through<on{return Err(Error::InvalidDate);}
-        if !token(&v.evidence_ref)||!all(&[v.human,v.qualified,v.independent,v.scope_checked,v.contrary_evidence_checked,v.limitations_checked]){
+        if !token(&v.evidence_ref)||!all(&[v.human,v.qualified,v.independent])||
+            (v.verdict==Verdict::Approved&&!all(&[v.scope_checked,v.contrary_evidence_checked,v.limitations_checked])){
             return Err(Error::InvalidReview);
         }
         let slot=match role{ReviewRole::Methods=>&mut d.methods,ReviewRole::Legal=>&mut d.legal,ReviewRole::Privacy=>&mut d.privacy};
@@ -152,8 +153,10 @@ impl Session{
         d.release=Some(v);self.state=State::InternalApproved;self.last_change=on;Ok(())
     }
     /// Read only with fresh source/consent/rights checks, from trusted host.
-    pub fn internal_report(&self,a:&Access,version:u64,on:Date,recheck:Check)->Result<&ResearchReport,Error>{
+    pub fn internal_report(&mut self,a:&Access,version:u64,on:Date,recheck:Check)->Result<&ResearchReport,Error>{
         self.authorize(a,&[Role::Release,Role::Methods,Role::Legal,Role::Privacy])?;self.time(on)?;
+        // Monotonic observed date even if an authorized read is held or expired.
+        self.last_change=on;
         if self.state!=State::InternalApproved{return Err(Error::WrongState);}
         if version!=self.version{return Err(Error::Stale);}
         if recheck!=Check::Confirmed{return Err(Error::RecheckRequired);}
@@ -211,12 +214,14 @@ mod tests{
     #[test]fn blocked_review_not_overwritten(){let(mut s,a)=sample();s.draft(&a.author,d(15)).unwrap();let mut v=review(1);v.verdict=Verdict::Blocked;s.review(&a.methods,ReviewRole::Methods,v,d(15)).unwrap();assert_eq!(s.review(&a.methods,ReviewRole::Methods,review(1),d(15)),Err(Error::DuplicateReview));assert_eq!(s.approve_internal(&a.release,release(1),d(15)),Err(Error::NotApproved));}
     #[test]fn counterevidence_check_required(){let(mut s,a)=sample();s.draft(&a.author,d(15)).unwrap();let mut v=review(1);v.contrary_evidence_checked=Check::Unknown;assert_eq!(s.review(&a.methods,ReviewRole::Methods,v,d(15)),Err(Error::InvalidReview));}
     #[test]fn response_and_correction_gate(){let(mut s,a)=sample();s.draft(&a.author,d(15)).unwrap();approvals(&mut s,&a);let mut v=release(1);v.response_opportunity_assessed=Check::Unknown;assert_eq!(s.approve_internal(&a.release,v,d(15)),Err(Error::InvalidRelease));let mut v=release(1);v.correction_route_checked=Check::Refuted;assert_eq!(s.approve_internal(&a.release,v,d(15)),Err(Error::InvalidRelease));}
-    #[test]fn internal_approval_is_not_public_release(){let(s,a)=approved();let r=s.internal_report(&a.release,1,d(15),Check::Confirmed).unwrap();assert!(!r.public_release_authorized);assert!(r.synthetic_only);}
-    #[test]fn expired_review_blocks_use(){let(s,a)=approved();assert_eq!(s.internal_report(&a.release,1,d(21),Check::Confirmed),Err(Error::Expired));}
-    #[test]fn fresh_recheck_required(){let(s,a)=approved();assert_eq!(s.internal_report(&a.release,1,d(15),Check::Unknown),Err(Error::RecheckRequired));}
+    #[test]fn internal_approval_is_not_public_release(){let(mut s,a)=approved();let r=s.internal_report(&a.release,1,d(15),Check::Confirmed).unwrap();assert!(!r.public_release_authorized);assert!(r.synthetic_only);}
+    #[test]fn expired_review_blocks_use(){let(mut s,a)=approved();assert_eq!(s.internal_report(&a.release,1,d(21),Check::Confirmed),Err(Error::Expired));}
+    #[test]fn fresh_recheck_required(){let(mut s,a)=approved();assert_eq!(s.internal_report(&a.release,1,d(15),Check::Unknown),Err(Error::RecheckRequired));}
     #[test]fn replace_same_aggregate_invalidates_every_review(){let(mut s,a)=approved();s.replace(&a.custodian,input(30),d(15)).unwrap();assert_eq!(s.state(),State::Ready);s.draft(&a.author,d(15)).unwrap();assert_eq!(s.review(&a.methods,ReviewRole::Methods,review(1),d(15)),Err(Error::Stale));assert_eq!(s.approve_internal(&a.release,release(2),d(15)),Err(Error::NotApproved));}
     #[test]fn withdrawal_replacement_recalculates(){let(mut s,a)=approved();let mut i=input(30);for r in &mut i.rows[..11]{r.withdrawn=true;}s.replace(&a.custodian,i,d(15)).unwrap();assert_eq!(s.draft(&a.author,d(15)),Err(Error::Held(c::Hold::SmallCohort)));}
     #[test]fn stop_monotonic(){let(mut s,a)=approved();s.stop(&a.privacy,d(15)).unwrap();assert_eq!(s.internal_report(&a.release,1,d(15),Check::Confirmed),Err(Error::WrongState));assert_eq!(s.replace(&a.custodian,input(30),d(15)),Err(Error::WrongState));}
+    #[test]fn reviewer_can_block_when_evidence_missing(){let(mut s,a)=sample();s.draft(&a.author,d(15)).unwrap();let mut v=review(1);v.verdict=Verdict::Blocked;v.contrary_evidence_checked=Check::Unknown;v.scope_checked=Check::Refuted;s.review(&a.methods,ReviewRole::Methods,v,d(15)).unwrap();assert_eq!(s.approve_internal(&a.release,release(1),d(15)),Err(Error::NotApproved));}
+    #[test]fn expired_read_cannot_be_backdated(){let(mut s,a)=approved();assert_eq!(s.internal_report(&a.release,1,d(21),Check::Confirmed),Err(Error::Expired));assert_eq!(s.internal_report(&a.release,1,d(15),Check::Confirmed),Err(Error::InvalidDate));}
     #[test]fn real_rejected(){let mut i=input(30);i.mode=Mode::Real;assert!(matches!(Session::new(i,d(15)),Err(Error::RealDisabled)));}
     #[test]fn backdated_mutation_rejected(){let(mut s,a)=sample();assert_eq!(s.draft(&a.author,d(14)),Err(Error::InvalidDate));}
 }
