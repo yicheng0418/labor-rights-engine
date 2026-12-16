@@ -2,6 +2,8 @@
 //! This crate contains no network client, API key handling, persistence, retries or automatic fallback.
 #![forbid(unsafe_code)]
 
+pub mod evaluation;
+
 use lre_human::expose_contract::{
     validate_request_context, Error as ContractError, ModelOutput, SourceSegment,
     MAX_OUTPUT_BYTES,
