@@ -393,13 +393,23 @@ mod tests{
         assert_eq!(j.balance().unwrap().available_money,200);assert_eq!(j.append("r3",r("o3","t3","v1")),Err(Error::State));
     }
     #[test]fn emergency_tail_reserved_for_protection(){
-        let t=Temp::new();let mut j=create(&t);append(&mut j,"r",r("o","t","v1"));
-        // Exercise the admission boundary without manufacturing 1534 disk events.
-        j.last.sequence=(NORMAL_EVENTS-1) as u64;
+        let t=Temp::new();let mut j=create(&t);
+        // 510 reserve/cancel events, one live reserve, 1024 invalidations, plus Init.
+        for i in 0..255{
+            let id=format!("o-{i}");let task=format!("t-{i}");
+            append(&mut j,&format!("reserve-{i}"),r(&id,&task,"v1"));
+            append(&mut j,&format!("cancel-{i}"),Command::Cancel{order_id:id});
+        }
+        append(&mut j,"r",r("o","t","v1"));
+        for i in 0..1024{
+            append(&mut j,&format!("invalidate-{i}"),Command::Invalidate{task_id:format!("unused-{i}"),material_revision:"v1".into()});
+        }
+        assert_eq!(j.receipt().sequence,(NORMAL_EVENTS-1) as u64);
         assert_eq!(j.append("s",start("o","v1")),Err(Error::Limit));
         assert_eq!(j.append("r2",r("o2","t2","v1")),Err(Error::Limit));
-        // A protective command still has room (synthetic sequence manipulation; not a reopen test).
-        assert!(matches!(j.append("cancel",Command::Cancel{order_id:"o".into()}),Ok(Applied::Committed(_))));
+        let a=append(&mut j,"cancel",Command::Cancel{order_id:"o".into()});
+        assert_eq!(j.balance().unwrap().available_money,300);drop(j);
+        let mut j=open(&t,a);append(&mut j,"recover",Command::Recover);
         assert_eq!(j.balance().unwrap().available_money,300);
     }
 }
