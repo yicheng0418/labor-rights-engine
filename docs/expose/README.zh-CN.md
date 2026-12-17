@@ -82,3 +82,7 @@ crates/lre-core/src/expose.rs，仅Synthetic模式。一个虚构求职者的一
 
 ## 16. EXPOSE-006H 模型可靠性与红队评价（2026-12-16）
 [评价及盲测协议](model-reliability-v0.1.zh-CN.md)、[Rust评分器](../../crates/lre-model/src/evaluation.rs)、[14例公开合成种子](../../interfaces/examples/expose-reliability-seeds-v1.json)及[回放集成测试](../../crates/lre-model/tests/reliability_seeds.rs)已提交。严格一对一参考匹配、缺失/意外/冲突/弃权/提问、失败与红队分母、完整成本才汇总；16项评分器及1项种子回放测试，CI另核。公开样本不是独立盲测，拟另建封存留出；无真实模型、网络、真实费用、人工语义审定或真实服务。006I拟准备独立标注及隔离真实适配器安全验证，预算与隐私安全先行。
+
+
+## 17. EXPOSE-006I 智能能力准入与成本路由（2026-12-17）
+[分级路由协议](model-routing-v0.1.zh-CN.md)及[Rust模块](../../crates/lre-model/src/routing.rs)已提交。八类任务、任务专项能力和同类评测证据、模型/配置/权限绑定、独立处理地点、重大错误/红队/未知拒绝、人工复核容量、单次模拟预算、合格后按单位严格通过案成本推荐；31项合成测试，CI另核。阈值为研发假设，不能证明真实模型能力。未连接执行器、真实授权、共享预算、独立标注或供应商；真实模式关闭。006J拟做隔离标注裁决与评测档案绑定、运行时权限及共享预算原型。
