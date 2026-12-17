@@ -1,4 +1,4 @@
-//! EXPOSE-006J synthetic shared resource ledger. No execution, network or payments.
+//! EXPOSE-006J/K synthetic resource ledger and local replay gate. No network or payments.
 use crate::{capability::Dossier,routing::{self,Request,Route,Candidate,Gate,Mode,EvidenceKind}};
 use std::{collections::{BTreeMap,BTreeSet},rc::Rc};
 use crate::{ModelExecutor,ReplayAdapter,RawAdapterReply,AdapterError,ExecutionError};
@@ -277,4 +277,58 @@ mod tests{
     #[test]fn no_clock_rollback(){let(mut p,a)=setup(100,10);assert_eq!(p.advance(&a.registrar,0),Err(Error::Invalid));}
     #[test]fn no_real_mode(){assert!(matches!(Pool::new(Mode::Real,1,100,10),Err(Error::RealDisabled)));}
     #[test]fn no_live_duplicate(){let(mut p,a)=setup(100,10);assert_eq!(p.register(&a.registrar,dossier("a",100,10),5),Err(Error::Duplicate));}
+
+    fn source()->Vec<SourceSegment>{vec![SourceSegment{id:"s1".into(),text:"我昨天交了八十元。".into()}]}
+    fn output(id:&str,quote:&str)->RawAdapterReply{RawAdapterReply{output:serde_json::json!({"schema_version":"1","task_id":id,"facts":[{"field":"recruitment_fee_paid","value_text":"八十元","polarity":"affirmed","attribution":"first_person","temporal":"past","evidence":[{"segment_id":"s1","quote":quote}]}],"abstentions":[],"open_questions":[]}).to_string().into_bytes(),provider_latency_ms:None,usage:None}}
+    fn bound()->(Pool,Authorities){let(mut p,a)=setup(300,30);p.attach_material(&a.worker,"t","v1",source()).unwrap();reserve(&mut p,&a);(p,a)}
+    #[test]fn retired_unused_revision_cannot_return(){let(mut p,a)=setup(100,10);let mut t=task("t");t.material_revision="v2".into();p.revise(&a.worker,t).unwrap();assert_eq!(p.revise(&a.worker,task("t")),Err(Error::Invalid));}
+    #[test]fn material_cannot_change_without_revision(){let(mut p,a)=setup(100,10);p.attach_material(&a.worker,"t","v1",source()).unwrap();assert_eq!(p.attach_material(&a.worker,"t","v1",source()),Err(Error::Duplicate));let mut t=task("t");t.material_revision="v2".into();p.revise(&a.worker,t).unwrap();assert_eq!(p.attach_material(&a.worker,"t","v1",source()),Err(Error::Stale));p.attach_material(&a.worker,"t","v2",source()).unwrap();}
+    #[test]fn expiry_sweep_is_idempotent(){let(mut p,a)=setup(100,10);reserve(&mut p,&a);p.advance(&a.registrar,6).unwrap();assert_eq!(p.reap_stale(&a.finance),Ok(1));assert_eq!(p.reap_stale(&a.finance),Ok(0));assert_eq!(p.balance(&a.finance).unwrap().free_micro_usd,100);assert_eq!(p.view(&a.worker,"o").unwrap().state,State::Cancelled);}
+    #[test]fn mixed_revocation_reconciles_both_states(){let(mut p,a)=setup(250,30);p.submit(&a.worker,task("t2")).unwrap();reserve(&mut p,&a);let x=p.propose(&a.allocator,"t2").unwrap();p.reserve(&a.worker,"o2",x).unwrap();p.start(&a.allocator,"o2").unwrap();p.revoke(&a.registrar,"run-a").unwrap();assert_eq!(p.reap_stale(&a.finance),Ok(2));let b=p.balance(&a.finance).unwrap();assert_eq!((b.free_micro_usd,b.consumed_micro_usd,b.reserved_micro_usd),(150,100,0));assert_eq!((b.free_minutes,b.consumed_minutes,b.reserved_minutes),(20,10,0));}
+    #[test]fn revised_task_can_resume_without_old_order_reuse(){let(mut p,a)=setup(300,30);reserve(&mut p,&a);p.start(&a.allocator,"o").unwrap();let mut t=task("t");t.material_revision="v2".into();p.revise(&a.worker,t).unwrap();assert!(matches!(p.propose(&a.allocator,"t"),Err(Error::Duplicate)));p.reap_stale(&a.finance).unwrap();let x=p.propose(&a.allocator,"t").unwrap();p.reserve(&a.worker,"o2",x).unwrap();assert_eq!(p.balance(&a.finance).unwrap().consumed_micro_usd,100);}
+    #[test]fn audit_detects_inconsistent_counter(){let(mut p,a)=setup(100,10);reserve(&mut p,&a);p.free_money=1;assert_eq!(p.balance(&a.finance),Err(Error::Invariant));}
+    #[test]fn replay_path_validated_then_revoked(){let(mut p,a)=bound();let t=p.execute_replay(&a.allocator,"o",Ok(output("t","我昨天交了八十元"))).unwrap();assert_eq!(p.read_candidate(&a.worker,&t).unwrap().facts.len(),1);p.revoke(&a.registrar,"run-a").unwrap();assert_eq!(p.read_candidate(&a.worker,&t),Err(Error::Stale));assert_eq!(p.balance(&a.finance).unwrap().consumed_micro_usd,100);}
+    #[test]fn forged_quote_withheld_and_charged(){let(mut p,a)=bound();assert!(matches!(p.execute_replay(&a.allocator,"o",Ok(output("t","我交了八十元现金"))),Err(ReplayFailure::Execution(ExecutionError::ContractRejected(_)))));assert_eq!(p.view(&a.worker,"o").unwrap().state,State::Withheld);assert_eq!(p.balance(&a.finance).unwrap().consumed_micro_usd,100);}
+    #[test]fn timeout_no_fallback(){let(mut p,a)=bound();assert!(matches!(p.execute_replay(&a.allocator,"o",Err(AdapterError::Timeout)),Err(ReplayFailure::Execution(ExecutionError::AdapterFailure(AdapterError::Timeout)))));assert_eq!(p.view(&a.worker,"o").unwrap().state,State::Withheld);assert_eq!(p.balance(&a.finance).unwrap().consumed_minutes,10);}
+    #[test]fn no_material_no_execution(){let(mut p,a)=setup(100,10);reserve(&mut p,&a);assert!(matches!(p.execute_replay(&a.allocator,"o",Ok(output("t","我昨天交了八十元"))),Err(ReplayFailure::Dispatch)));assert_eq!(p.view(&a.worker,"o").unwrap().state,State::Reserved);}
+    #[test]fn wrong_task_replay_rejected(){let(mut p,a)=bound();assert!(matches!(p.execute_replay(&a.allocator,"o",Ok(output("other","我昨天交了八十元"))),Err(ReplayFailure::Execution(ExecutionError::ContractRejected(_)))));}
+    #[test]fn ticket_cannot_cross_pool_or_role(){let(mut p,a)=bound();let t=p.execute_replay(&a.allocator,"o",Ok(output("t","我昨天交了八十元"))).unwrap();let(q,b)=bound();assert_eq!(q.read_candidate(&b.worker,&t),Err(Error::Foreign));assert_eq!(p.read_candidate(&a.finance,&t),Err(Error::Forbidden));}
+    #[test]fn ticket_stale_after_material_revision(){let(mut p,a)=bound();let t=p.execute_replay(&a.allocator,"o",Ok(output("t","我昨天交了八十元"))).unwrap();let mut rev=task("t");rev.material_revision="v2".into();p.revise(&a.worker,rev).unwrap();assert_eq!(p.read_candidate(&a.worker,&t),Err(Error::Stale));}
+    #[test]fn full_pool_256_tasks_and_orders(){
+        let(mut p,a)=Pool::new(Mode::Synthetic,1,25600,2560).unwrap();p.register(&a.registrar,dossier("a",100,10),5).unwrap();
+        for i in 0..256{let id=format!("t-{i}");p.submit(&a.worker,task(&id)).unwrap();let x=p.propose(&a.allocator,&id).unwrap();p.reserve(&a.worker,&format!("o-{i}"),x).unwrap();p.balance(&a.finance).unwrap();}
+        assert_eq!(p.submit(&a.worker,task("overflow")),Err(Error::Limit));
+        assert_eq!(p.balance(&a.finance).unwrap().reserved_micro_usd,25600);
+        for i in 0..128{p.start(&a.allocator,&format!("o-{i}")).unwrap();}
+        p.revoke(&a.registrar,"run-a").unwrap();assert_eq!(p.reap_stale(&a.finance),Ok(256));
+        let b=p.balance(&a.finance).unwrap();assert_eq!((b.free_micro_usd,b.consumed_micro_usd,b.reserved_micro_usd),(12800,12800,0));assert_eq!((b.free_minutes,b.consumed_minutes),(1280,1280));
+    }
+    #[test]fn deterministic_adversarial_sequences(){
+        for seed in 1..=16u64{
+            let(mut p,a)=Pool::new(Mode::Synthetic,1,4000,400).unwrap();p.register(&a.registrar,dossier("a",100,10),10000).unwrap();
+            for i in 0..16{p.submit(&a.worker,task(&format!("t-{i}"))).unwrap();}
+            let mut rng=seed;let mut accepted=0;let mut rejected=0;
+            for step in 0..512{
+                rng=rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                let id=format!("t-{}",(rng>>32)%16);let before=p.balance(&a.finance).unwrap();
+                let op=(rng>>16)%8;
+                let order=p.orders.values().find(|o|o.task_id==id&&matches!(o.state,State::Reserved|State::Started)).map(|o|o.id.clone()).unwrap_or("missing".into());
+                let res=match op{
+                    0=>p.propose(&a.allocator,&id).and_then(|x|p.reserve(&a.worker,&format!("o-{step}"),x).map(|_|())),
+                    1=>p.start(&a.allocator,&order),
+                    2=>p.finish(&a.allocator,&order).map(|_|()),
+                    3=>p.cancel(&a.worker,&order),
+                    4=>{let mut t=task(&id);t.material_revision=format!("r-{step}");if rng%2==0{t.request.permissions.clear();}p.revise(&a.worker,t)},
+                    5=>p.reap_stale(&a.finance).map(|_|()),
+                    6=>p.start(&a.worker,&order),
+                    _=>p.advance(&a.registrar,step as u64+1),
+                };
+                let after=p.balance(&a.finance).unwrap();
+                if res.is_err(){rejected+=1;assert_eq!(before,after);}else{accepted+=1;}
+                assert_eq!(after.free_micro_usd+after.reserved_micro_usd+after.consumed_micro_usd,4000);
+                assert_eq!(after.free_minutes+after.reserved_minutes+after.consumed_minutes,400);
+            }
+            assert!(accepted>0&&rejected>0);
+        }
+    }
 }
