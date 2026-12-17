@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod evaluation;
+pub mod routing;
 
 use lre_human::expose_contract::{
     validate_request_context, Error as ContractError, ModelOutput, SourceSegment,
