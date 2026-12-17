@@ -8,6 +8,8 @@ use std::os::unix::fs::OpenOptionsExt;
 const MAX_BYTES:usize=8*1024*1024;
 const MAX_LINE:usize=4096;
 const MAX_EVENTS:usize=2048;
+// Keep ordinary admission away from the emergency tail; finite, not an unlimited recovery guarantee.
+const NORMAL_EVENTS:usize=1536;
 #[derive(Debug,Clone,Copy,PartialEq,Eq,Serialize,Deserialize)]
 pub struct Receipt{pub sequence:u64,pub checksum:u64}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
@@ -39,6 +41,7 @@ pub enum Command{
     Complete{order_id:String},
     Cancel{order_id:String},
     Invalidate{task_id:String,material_revision:String},
+    RevokeRun{run_id:String},
     Recover,
     ReconcileConsumed{order_id:String,reviewer_a:String,reviewer_b:String,evidence_ref:String},
 }
@@ -63,12 +66,12 @@ pub struct Balance{
 #[derive(Clone)]
 struct Ledger{
     id:String,money:u64,minutes:u32,orders:BTreeMap<String,Entry>,invalidated:BTreeSet<(String,String)>,
-    commands:BTreeMap<String,(Command,Receipt)>,
+    commands:BTreeMap<String,(Command,Receipt)>,revoked_runs:BTreeSet<String>,
 }
 impl Ledger{
     fn new(id:String,money:u64,minutes:u32)->Result<Self,Error>{
         if !crate::valid_label(&id){return Err(Error::Invalid);}
-        Ok(Self{id,money,minutes,orders:BTreeMap::new(),invalidated:BTreeSet::new(),commands:BTreeMap::new()})
+        Ok(Self{id,money,minutes,orders:BTreeMap::new(),invalidated:BTreeSet::new(),commands:BTreeMap::new(),revoked_runs:BTreeSet::new()})
     }
     fn balance(&self)->Result<Balance,Error>{
         let(mut rm,mut rt,mut um,mut ut,mut cm,mut ct)=(0u64,0u32,0u64,0u32,0u64,0u32);
@@ -92,7 +95,7 @@ impl Ledger{
                 if !r.valid(){return Err(Error::Invalid);}
                 if self.orders.len()>=256{return Err(Error::Limit);}
                 if self.orders.contains_key(&r.order_id){return Err(Error::DuplicateConflict);}
-                if self.invalidated.contains(&(r.task_id.clone(),r.material_revision.clone())){return Err(Error::State);}
+                if self.revoked_runs.contains(&r.run_id)||self.invalidated.contains(&(r.task_id.clone(),r.material_revision.clone())){return Err(Error::State);}
                 if self.orders.values().any(|e|e.reservation.task_id==r.task_id&&(matches!(e.state,State::Reserved|State::Started|State::Uncertain)
                     ||(e.reservation.material_revision==r.material_revision&&e.state!=State::Cancelled))){return Err(Error::State);}
                 let b=self.balance()?;
@@ -117,6 +120,14 @@ impl Ledger{
                 if self.invalidated.len()>=1024{return Err(Error::Limit);}
                 if !self.invalidated.insert((task_id.clone(),material_revision.clone())){return Err(Error::State);}
                 for e in self.orders.values_mut().filter(|e|&e.reservation.task_id==task_id&&&e.reservation.material_revision==material_revision){
+                    e.state=match e.state{State::Reserved=>State::Cancelled,State::Started=>State::Uncertain,s=>s};
+                }
+            }
+            Command::RevokeRun{run_id}=>{
+                if !crate::valid_label(run_id){return Err(Error::Invalid);}
+                if self.revoked_runs.len()>=256{return Err(Error::Limit);}
+                if !self.revoked_runs.insert(run_id.clone()){return Err(Error::State);}
+                for e in self.orders.values_mut().filter(|e|&e.reservation.run_id==run_id){
                     e.state=match e.state{State::Reserved=>State::Cancelled,State::Started=>State::Uncertain,s=>s};
                 }
             }
@@ -193,6 +204,8 @@ impl Journal{
         Ok(Self{file,ledger:ledger.ok_or(Error::Corrupt)?,last,bytes:raw.len(),recovery_required:true,poisoned:false})
     }
     pub fn id(&self)->&str{&self.ledger.id}
+    pub fn run_revoked(&self,id:&str)->bool{self.ledger.revoked_runs.contains(id)}
+    pub fn revision_invalidated(&self,task:&str,revision:&str)->bool{self.ledger.invalidated.contains(&(task.into(),revision.into()))}
     pub fn receipt(&self)->Receipt{self.last}
     pub fn recovery_required(&self)->bool{self.recovery_required}
     pub fn balance(&self)->Result<Balance,Error>{if self.poisoned{return Err(Error::Poisoned);}self.ledger.balance()}
@@ -207,6 +220,7 @@ impl Journal{
         if self.recovery_required&&c!=Command::Recover{return Err(Error::RecoveryRequired);}
         if !self.recovery_required&&c==Command::Recover{return Err(Error::State);}
         if self.last.sequence+1>=MAX_EVENTS as u64{return Err(Error::Limit);}
+        if matches!(&c,Command::Reserve{..}|Command::Start{..})&&self.last.sequence+1>=NORMAL_EVENTS as u64{return Err(Error::Limit);}
         let mut staged=self.ledger.clone();staged.apply(&c)?;
         let(b,last)=encode(Record{sequence:self.last.sequence+1,previous:self.last.checksum,event:Event::Apply{command_id:id.into(),command:c.clone()}})?;
         if self.bytes.checked_add(b.len()).ok_or(Error::Limit)?>MAX_BYTES{return Err(Error::Limit);}
@@ -369,5 +383,23 @@ mod tests{
         assert_eq!(p.finish(&a.allocator,"o"),Ok(DispatchState::CompletedCandidate));
         append(&mut j,"done",Command::Complete{order_id:"o".into()});
         assert_eq!(p.balance(&a.finance).unwrap().consumed_micro_usd,j.balance().unwrap().consumed_money);
+    }
+
+    #[test]fn revocation_persists_and_releases_only_unstarted(){
+        let t=Temp::new();let mut j=create(&t);append(&mut j,"r",r("o","t","v1"));append(&mut j,"r2",r("o2","t2","v1"));append(&mut j,"s",start("o","v1"));
+        let a=append(&mut j,"revoke",Command::RevokeRun{run_id:"run-a".into()});drop(j);
+        let mut j=open(&t,a);append(&mut j,"recover",Command::Recover);
+        assert!(j.run_revoked("run-a"));assert_eq!(j.entry("o").unwrap().state,State::Uncertain);assert_eq!(j.entry("o2").unwrap().state,State::Cancelled);
+        assert_eq!(j.balance().unwrap().available_money,200);assert_eq!(j.append("r3",r("o3","t3","v1")),Err(Error::State));
+    }
+    #[test]fn emergency_tail_reserved_for_protection(){
+        let t=Temp::new();let mut j=create(&t);append(&mut j,"r",r("o","t","v1"));
+        // Exercise the admission boundary without manufacturing 1534 disk events.
+        j.last.sequence=(NORMAL_EVENTS-1) as u64;
+        assert_eq!(j.append("s",start("o","v1")),Err(Error::Limit));
+        assert_eq!(j.append("r2",r("o2","t2","v1")),Err(Error::Limit));
+        // A protective command still has room (synthetic sequence manipulation; not a reopen test).
+        assert!(matches!(j.append("cancel",Command::Cancel{order_id:"o".into()}),Ok(Applied::Committed(_))));
+        assert_eq!(j.balance().unwrap().available_money,300);
     }
 }
