@@ -1,0 +1,196 @@
+//! EXPOSE-006J synthetic shared resource ledger. No execution, network or payments.
+use crate::{capability::Dossier,routing::{self,Request,Route,Candidate,Gate,Mode,EvidenceKind}};
+use std::{collections::BTreeMap,rc::Rc};
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+enum Role{Registrar,Worker,Allocator,Finance}
+pub struct Access{identity:Rc<()>,role:Role}
+pub struct Authorities{pub registrar:Access,pub worker:Access,pub allocator:Access,pub finance:Access}
+#[derive(Debug,Clone,PartialEq,Eq)]
+pub struct Task{pub id:String,pub material_revision:String,pub request:Request}
+struct Registered{dossier:Dossier,expires:u64,revoked:bool}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum State{Reserved,Started,CompletedCandidate,Withheld,Cancelled}
+#[derive(Debug,Clone,PartialEq,Eq)]
+pub struct Order{pub id:String,pub task_id:String,pub material_revision:String,pub run_id:String,
+    pub candidate:Candidate,pub minutes:u32,pub state:State}
+pub struct Proposal{identity:Rc<()>,generation:u64,task_id:String,material_revision:String,run_id:String,candidate:Candidate,minutes:u32}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub struct Balance{pub free_micro_usd:u64,pub free_minutes:u32,pub reserved_micro_usd:u64,pub reserved_minutes:u32,
+    pub consumed_micro_usd:u64,pub consumed_minutes:u32}
+#[derive(Debug,Clone,PartialEq,Eq)]
+pub enum Error{RealDisabled,Foreign,Forbidden,Invalid,Duplicate,Missing,Stale,NotEligible,Limit,Overflow,State,Routing(routing::Error)}
+pub struct Pool{
+    identity:Rc<()>,now:u64,generation:u64,initial_money:u64,initial_minutes:u32,
+    free_money:u64,free_minutes:u32,consumed_money:u64,consumed_minutes:u32,
+    dossiers:BTreeMap<String,Registered>,tasks:BTreeMap<String,Task>,orders:BTreeMap<String,Order>,
+}
+impl Pool{
+    pub fn new(mode:Mode,now:u64,money:u64,minutes:u32)->Result<(Self,Authorities),Error>{
+        if mode!=Mode::Synthetic{return Err(Error::RealDisabled);}
+        let identity=Rc::new(());let access=|role|Access{identity:identity.clone(),role};
+        let a=Authorities{registrar:access(Role::Registrar),worker:access(Role::Worker),allocator:access(Role::Allocator),finance:access(Role::Finance)};
+        Ok((Self{identity,now,generation:0,initial_money:money,initial_minutes:minutes,free_money:money,free_minutes:minutes,
+            consumed_money:0,consumed_minutes:0,dossiers:BTreeMap::new(),tasks:BTreeMap::new(),orders:BTreeMap::new()},a))
+    }
+    fn role(&self,a:&Access,r:Role)->Result<(),Error>{
+        if !Rc::ptr_eq(&self.identity,&a.identity){return Err(Error::Foreign);}
+        if a.role!=r{return Err(Error::Forbidden);}Ok(())
+    }
+    fn bump(&mut self)->Result<(),Error>{self.generation=self.generation.checked_add(1).ok_or(Error::Overflow)?;Ok(())}
+    pub fn advance(&mut self,a:&Access,now:u64)->Result<(),Error>{self.role(a,Role::Registrar)?;
+        if now<self.now{return Err(Error::Invalid);}self.bump()?;self.now=now;Ok(())}
+    pub fn register(&mut self,a:&Access,d:Dossier,expires:u64)->Result<(),Error>{
+        self.role(a,Role::Registrar)?;
+        if expires<self.now{return Err(Error::Invalid);}
+        if self.dossiers.len()>=256{return Err(Error::Limit);}
+        if self.dossiers.contains_key(d.run_id()){return Err(Error::Duplicate);}
+        // One live dossier per adapter and class. Replace only after explicit revocation or expiry.
+        if self.dossiers.values().any(|x|!x.revoked&&x.expires>=self.now&&
+            x.dossier.profile().descriptor.adapter_id==d.profile().descriptor.adapter_id&&x.dossier.profile().class==d.profile().class){return Err(Error::Duplicate);}
+        self.bump()?;self.dossiers.insert(d.run_id().into(),Registered{dossier:d,expires,revoked:false});Ok(())
+    }
+    pub fn revoke(&mut self,a:&Access,run_id:&str)->Result<(),Error>{
+        self.role(a,Role::Registrar)?;
+        if self.dossiers.get(run_id).ok_or(Error::Missing)?.revoked{return Err(Error::State);}
+        self.bump()?;self.dossiers.get_mut(run_id).ok_or(Error::Missing)?.revoked=true;Ok(())
+    }
+    fn valid_task(t:&Task)->bool{crate::valid_label(&t.id)&&crate::valid_label(&t.material_revision)&&
+        t.request.mode==Mode::Synthetic&&t.request.evidence==EvidenceKind::SyntheticAssumption}
+    pub fn submit(&mut self,a:&Access,t:Task)->Result<(),Error>{
+        self.role(a,Role::Worker)?;
+        if !Self::valid_task(&t){return Err(Error::Invalid);}
+        if self.tasks.len()>=256{return Err(Error::Limit);}
+        if self.tasks.contains_key(&t.id){return Err(Error::Duplicate);}
+        self.bump()?;self.tasks.insert(t.id.clone(),t);Ok(())
+    }
+    pub fn revise(&mut self,a:&Access,t:Task)->Result<(),Error>{
+        self.role(a,Role::Worker)?;
+        if !Self::valid_task(&t){return Err(Error::Invalid);}
+        if self.tasks.get(&t.id).ok_or(Error::Missing)?.material_revision==t.material_revision{return Err(Error::Invalid);}
+        // Once an order exists, its material version can never be reused for this task.
+        if self.orders.values().any(|o|o.task_id==t.id&&o.material_revision==t.material_revision){return Err(Error::Invalid);}
+        self.bump()?;self.tasks.insert(t.id.clone(),t);Ok(())
+    }
+    fn available(&self,id:&str)->bool{self.dossiers.get(id).is_some_and(|x|!x.revoked&&x.expires>=self.now)}
+    fn select(&self,t:&Task)->Result<(String,Candidate,u32),Error>{
+        let mut r=t.request.clone();r.remaining_micro_usd=r.remaining_micro_usd.min(self.free_money);
+        let ds:Vec<_>=self.dossiers.iter().filter(|(id,x)|self.available(id)&&x.dossier.review_minutes()<=self.free_minutes).collect();
+        let p:Vec<_>=ds.iter().map(|(_,x)|x.dossier.profile().clone()).collect();
+        let plan=routing::propose(&r,&p).map_err(Error::Routing)?;
+        let c=match plan.route{Route::Proposed(c)=>c,_=>return Err(Error::NotEligible)};
+        let(id,x)=ds.into_iter().find(|(_,x)|x.dossier.profile().descriptor.adapter_id==c.adapter_id&&x.dossier.profile().class==r.class).ok_or(Error::Missing)?;
+        Ok((id.clone(),c,x.dossier.review_minutes()))
+    }
+    pub fn propose(&self,a:&Access,task_id:&str)->Result<Proposal,Error>{
+        self.role(a,Role::Allocator)?;
+        let t=self.tasks.get(task_id).ok_or(Error::Missing)?;
+        if self.orders.values().any(|o|o.task_id==task_id&&o.state!=State::Cancelled){return Err(Error::Duplicate);}
+        let(id,c,m)=self.select(t)?;
+        Ok(Proposal{identity:self.identity.clone(),generation:self.generation,task_id:t.id.clone(),material_revision:t.material_revision.clone(),run_id:id,candidate:c,minutes:m})
+    }
+    pub fn inspect(&self,a:&Access,p:&Proposal)->Result<(Candidate,u32),Error>{
+        self.role(a,Role::Worker)?;
+        if !Rc::ptr_eq(&p.identity,&self.identity){return Err(Error::Foreign);}
+        if p.generation!=self.generation{return Err(Error::Stale);}
+        Ok((p.candidate.clone(),p.minutes))
+    }
+    /// Separate worker approval reserves both simulated money and review time atomically.
+    pub fn reserve(&mut self,a:&Access,id:&str,p:Proposal)->Result<Order,Error>{
+        self.role(a,Role::Worker)?;
+        if !Rc::ptr_eq(&p.identity,&self.identity){return Err(Error::Foreign);}
+        if p.generation!=self.generation{return Err(Error::Stale);}
+        if !crate::valid_label(id){return Err(Error::Invalid);}
+        if self.orders.len()>=256{return Err(Error::Limit);}
+        if self.orders.contains_key(id)||self.orders.values().any(|o|o.task_id==p.task_id&&o.state!=State::Cancelled){return Err(Error::Duplicate);}
+        let t=self.tasks.get(&p.task_id).ok_or(Error::Missing)?;
+        let(run,c,m)=self.select(t)?;
+        if t.material_revision!=p.material_revision||run!=p.run_id||c!=p.candidate||m!=p.minutes{return Err(Error::Stale);}
+        let money=self.free_money.checked_sub(c.attempt_micro_usd).ok_or(Error::NotEligible)?;
+        let minutes=self.free_minutes.checked_sub(m).ok_or(Error::NotEligible)?;
+        self.bump()?;self.free_money=money;self.free_minutes=minutes;
+        let o=Order{id:id.into(),task_id:p.task_id,material_revision:p.material_revision,run_id:run,candidate:c,minutes:m,state:State::Reserved};
+        self.orders.insert(id.into(),o.clone());Ok(o)
+    }
+    fn current(&self,o:&Order)->bool{
+        let Some(t)=self.tasks.get(&o.task_id)else{return false;};
+        let Some(x)=self.dossiers.get(&o.run_id)else{return false;};
+        let p=x.dossier.profile();
+        self.available(&o.run_id)&&t.material_revision==o.material_revision&&t.request.classification_confirmed==Gate::Confirmed&&
+            t.request.minimized==Gate::Confirmed&&t.request.review_available==Gate::Confirmed&&
+            (p.locality!=routing::Locality::Remote||t.request.remote_processing==Gate::Confirmed)&&
+            t.request.permissions.iter().any(|a|a.descriptor==p.descriptor&&a.config_revision==p.config_revision&&a.locality==p.locality&&a.processing==Gate::Confirmed)
+    }
+    pub fn start(&mut self,a:&Access,id:&str)->Result<(),Error>{
+        self.role(a,Role::Allocator)?;
+        let o=self.orders.get(id).ok_or(Error::Missing)?;
+        if o.state!=State::Reserved{return Err(Error::State);}
+        if !self.current(o){return Err(Error::Stale);}
+        self.bump()?;self.orders.get_mut(id).ok_or(Error::Missing)?.state=State::Started;Ok(())
+    }
+    /// No money actually spent. Hold the entire estimate once started, even if unusable.
+    pub fn finish(&mut self,a:&Access,id:&str)->Result<State,Error>{
+        self.role(a,Role::Allocator)?;
+        let o=self.orders.get(id).ok_or(Error::Missing)?;
+        if o.state!=State::Started{return Err(Error::State);}
+        let state=if self.current(o){State::CompletedCandidate}else{State::Withheld};
+        let money=self.consumed_money.checked_add(o.candidate.attempt_micro_usd).ok_or(Error::Overflow)?;
+        let minutes=self.consumed_minutes.checked_add(o.minutes).ok_or(Error::Overflow)?;
+        self.bump()?;self.consumed_money=money;self.consumed_minutes=minutes;
+        self.orders.get_mut(id).ok_or(Error::Missing)?.state=state;Ok(state)
+    }
+    pub fn cancel(&mut self,a:&Access,id:&str)->Result<(),Error>{
+        self.role(a,Role::Worker)?;
+        let o=self.orders.get(id).ok_or(Error::Missing)?;
+        let (money,minutes,state,used_money,used_minutes)=match o.state{
+            State::Reserved=>(self.free_money.checked_add(o.candidate.attempt_micro_usd).ok_or(Error::Overflow)?,
+                self.free_minutes.checked_add(o.minutes).ok_or(Error::Overflow)?,State::Cancelled,self.consumed_money,self.consumed_minutes),
+            State::Started=>(self.free_money,self.free_minutes,State::Withheld,
+                self.consumed_money.checked_add(o.candidate.attempt_micro_usd).ok_or(Error::Overflow)?,
+                self.consumed_minutes.checked_add(o.minutes).ok_or(Error::Overflow)?),
+            _=>return Err(Error::State),
+        };
+        self.bump()?;self.free_money=money;self.free_minutes=minutes;self.consumed_money=used_money;self.consumed_minutes=used_minutes;
+        self.orders.get_mut(id).ok_or(Error::Missing)?.state=state;Ok(())
+    }
+    pub fn balance(&self,a:&Access)->Result<Balance,Error>{
+        self.role(a,Role::Finance)?;
+        Ok(Balance{free_micro_usd:self.free_money,free_minutes:self.free_minutes,
+            reserved_micro_usd:self.initial_money-self.free_money-self.consumed_money,
+            reserved_minutes:self.initial_minutes-self.free_minutes-self.consumed_minutes,
+            consumed_micro_usd:self.consumed_money,consumed_minutes:self.consumed_minutes})
+    }
+    /// Historical state only; a completed candidate is never a verified fact or serving ticket.
+    pub fn view(&self,a:&Access,id:&str)->Result<Order,Error>{
+        self.role(a,Role::Worker)?;Ok(self.orders.get(id).ok_or(Error::Missing)?.clone())
+    }
+}
+#[cfg(test)]
+mod tests{
+    use super::*;use crate::{capability::tests::{dossier,spec},routing::{Permission,TaskClass,Locality}};
+    fn task(id:&str)->Task{
+        let p=spec("a",100,10);
+        Task{id:id.into(),material_revision:"v1".into(),request:Request{mode:Mode::Synthetic,class:TaskClass::DirectExtraction,
+            classification_confirmed:Gate::Confirmed,minimized:Gate::Confirmed,remote_processing:Gate::Denied,review_available:Gate::Confirmed,
+            benchmark_revision:"bench".into(),price_revision:"price".into(),evidence:EvidenceKind::SyntheticAssumption,
+            remaining_micro_usd:1000,permissions:vec![Permission{descriptor:p.descriptor,config_revision:"cfg".into(),locality:Locality::Local,processing:Gate::Confirmed}]}}
+    }
+    fn setup(money:u64,minutes:u32)->(Pool,Authorities){let(mut p,a)=Pool::new(Mode::Synthetic,1,money,minutes).unwrap();p.register(&a.registrar,dossier("a",100,10),5).unwrap();p.submit(&a.worker,task("t")).unwrap();(p,a)}
+    fn reserve(p:&mut Pool,a:&Authorities){let x=p.propose(&a.allocator,"t").unwrap();p.reserve(&a.worker,"o",x).unwrap();}
+    #[test]fn proposal_no_commitment(){let(p,a)=setup(100,10);let x=p.propose(&a.allocator,"t").unwrap();assert_eq!(p.inspect(&a.worker,&x).unwrap().1,10);assert_eq!(p.balance(&a.finance).unwrap().free_micro_usd,100);}
+    #[test]fn joint_reservation(){let(mut p,a)=setup(100,10);reserve(&mut p,&a);let b=p.balance(&a.finance).unwrap();assert_eq!((b.free_micro_usd,b.free_minutes,b.reserved_micro_usd,b.reserved_minutes),(0,0,100,10));}
+    #[test]fn capacity_independent_of_money(){let(p,a)=setup(1000,9);assert!(matches!(p.propose(&a.allocator,"t"),Err(Error::NotEligible)));}
+    #[test]fn money_independent_of_capacity(){let(p,a)=setup(99,100);assert!(matches!(p.propose(&a.allocator,"t"),Err(Error::NotEligible)));}
+    #[test]fn shared_budget_two_tasks(){let(mut p,a)=setup(150,20);p.submit(&a.worker,task("t2")).unwrap();let first=p.propose(&a.allocator,"t").unwrap();let second=p.propose(&a.allocator,"t2").unwrap();p.reserve(&a.worker,"o",first).unwrap();assert_eq!(p.reserve(&a.worker,"o2",second),Err(Error::Stale));assert!(matches!(p.propose(&a.allocator,"t2"),Err(Error::NotEligible)));}
+    #[test]fn allocator_cannot_reserve(){let(mut p,a)=setup(100,10);let x=p.propose(&a.allocator,"t").unwrap();assert_eq!(p.reserve(&a.allocator,"o",x),Err(Error::Forbidden));}
+    #[test]fn foreign_proposal(){let(p,a)=setup(100,10);let(mut q,b)=setup(100,10);assert_eq!(q.reserve(&b.worker,"o",p.propose(&a.allocator,"t").unwrap()),Err(Error::Foreign));}
+    #[test]fn revoke_invalidates_proposal(){let(mut p,a)=setup(100,10);let x=p.propose(&a.allocator,"t").unwrap();p.revoke(&a.registrar,"run-a").unwrap();assert_eq!(p.reserve(&a.worker,"o",x),Err(Error::Stale));}
+    #[test]fn expiry_invalidates_start(){let(mut p,a)=setup(100,10);reserve(&mut p,&a);p.advance(&a.registrar,6).unwrap();assert_eq!(p.start(&a.allocator,"o"),Err(Error::Stale));}
+    #[test]fn prestart_cancel_releases(){let(mut p,a)=setup(100,10);reserve(&mut p,&a);p.cancel(&a.worker,"o").unwrap();assert_eq!(p.balance(&a.finance).unwrap().free_micro_usd,100);assert_eq!(p.balance(&a.finance).unwrap().free_minutes,10);}
+    #[test]fn cancellation_after_start_holds_resources(){let(mut p,a)=setup(100,10);reserve(&mut p,&a);p.start(&a.allocator,"o").unwrap();p.cancel(&a.worker,"o").unwrap();assert_eq!(p.view(&a.worker,"o").unwrap().state,State::Withheld);assert_eq!(p.balance(&a.finance).unwrap().consumed_micro_usd,100);}
+    #[test]fn revoke_during_start_withholds(){let(mut p,a)=setup(100,10);reserve(&mut p,&a);p.start(&a.allocator,"o").unwrap();p.revoke(&a.registrar,"run-a").unwrap();assert_eq!(p.finish(&a.allocator,"o"),Ok(State::Withheld));assert_eq!(p.balance(&a.finance).unwrap().consumed_minutes,10);}
+    #[test]fn revision_invalidates_started_order(){let(mut p,a)=setup(100,10);reserve(&mut p,&a);p.start(&a.allocator,"o").unwrap();let mut t=task("t");t.material_revision="v2".into();t.request.permissions.clear();p.revise(&a.worker,t).unwrap();assert_eq!(p.finish(&a.allocator,"o"),Ok(State::Withheld));}
+    #[test]fn finish_once_candidate_only(){let(mut p,a)=setup(100,10);reserve(&mut p,&a);p.start(&a.allocator,"o").unwrap();assert_eq!(p.finish(&a.allocator,"o"),Ok(State::CompletedCandidate));assert_eq!(p.finish(&a.allocator,"o"),Err(Error::State));assert_eq!(p.balance(&a.finance).unwrap().consumed_micro_usd,100);}
+    #[test]fn no_clock_rollback(){let(mut p,a)=setup(100,10);assert_eq!(p.advance(&a.registrar,0),Err(Error::Invalid));}
+    #[test]fn no_real_mode(){assert!(matches!(Pool::new(Mode::Real,1,100,10),Err(Error::RealDisabled)));}
+    #[test]fn no_live_duplicate(){let(mut p,a)=setup(100,10);assert_eq!(p.register(&a.registrar,dossier("a",100,10),5),Err(Error::Duplicate));}
+}
