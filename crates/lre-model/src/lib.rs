@@ -8,6 +8,8 @@ pub mod capability;
 pub mod dispatch;
 #[cfg(target_os = "linux")]
 pub mod recovery;
+#[cfg(target_os = "linux")]
+pub mod controlled;
 
 use lre_human::expose_contract::{
     validate_request_context, Error as ContractError, ModelOutput, SourceSegment,
