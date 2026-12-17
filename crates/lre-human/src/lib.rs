@@ -10,6 +10,7 @@ pub mod expose_readiness;
 pub mod expose_narrative;
 pub mod expose_contract;
 pub mod expose_journey;
+pub mod expose_journey_fixture;
 pub mod review_network;
 use lre_core::procedure::Date;
 use std::collections::BTreeSet;
