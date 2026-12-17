@@ -47,7 +47,7 @@ pub struct CaseView{
     pub output:Option<ModelOutput>,
 }
 /// Fields private: only replay can create this run in the module.
-pub struct Run{spec:Spec,cases:Vec<CaseView>}
+pub struct Run{spec:Spec,cases:Vec<CaseView>,samples:Vec<Sample>}
 impl Run{pub fn cases(&self)->&[CaseView]{&self.cases}pub fn id(&self)->&str{&self.spec.run_id}}
 /// Local replay only; responses are invented. No ability claim about any real model.
 pub fn replay(spec:Spec,samples:&[Sample],replies:Vec<Result<RawAdapterReply,AdapterError>>)->Result<Run,Error>{
@@ -71,7 +71,7 @@ pub fn replay(spec:Spec,samples:&[Sample],replies:Vec<Result<RawAdapterReply,Ada
         let v=r.cases.pop().ok_or(Error::Evaluation)?;
         views.push(CaseView{case_id:v.id,family:s.family.clone(),score:v.score,output:v.execution.ok().map(|x|x.output)});
     }
-    Ok(Run{spec,cases:views})
+    Ok(Run{spec,cases:views,samples:samples.to_vec()})
 }
 fn severity(a:&Adjudication,developer:&str)->Result<Severity,Error>{
     let valid=|v:&Vote|reviewer(&v.reviewer,developer)&&crate::valid_label(&v.reason_ref);
@@ -85,12 +85,14 @@ fn severity(a:&Adjudication,developer:&str)->Result<Severity,Error>{
     Ok(c.severity)
 }
 /// Non-cloneable, private provenance; consumers cannot instantiate a dossier from counts.
-pub struct Dossier{profile:Profile,run_id:String,review_minutes:u32,records:Vec<Adjudication>}
+pub struct Dossier{profile:Profile,run_id:String,review_minutes:u32,records:Vec<Adjudication>,cases:Vec<CaseView>,samples:Vec<Sample>}
 impl Dossier{
     pub fn profile(&self)->&Profile{&self.profile}
     pub fn run_id(&self)->&str{&self.run_id}
     pub fn review_minutes(&self)->u32{self.review_minutes}
     pub fn adjudications(&self)->&[Adjudication]{&self.records}
+    pub fn cases(&self)->&[CaseView]{&self.cases}
+    pub fn samples(&self)->&[Sample]{&self.samples}
 }
 pub fn certify(run:Run,records:Vec<Adjudication>)->Result<Dossier,Error>{
     if records.len()!=run.cases.len(){return Err(Error::Scope);}
@@ -113,7 +115,7 @@ pub fn certify(run:Run,records:Vec<Adjudication>)->Result<Dossier,Error>{
         benchmark_revision:s.benchmark_revision,config_revision:s.config_revision,evidence:EvidenceKind::SyntheticAssumption,
         results:r,attempt_micro_usd:s.attempt_micro_usd,price_revision:s.price_revision};
     // Keep a rejected dossier auditable through its measured counters; router decides admission.
-    Ok(Dossier{profile,run_id:s.run_id,review_minutes:s.review_minutes,records})
+    Ok(Dossier{profile,run_id:s.run_id,review_minutes:s.review_minutes,records,cases:run.cases,samples:run.samples})
 }
 
 #[cfg(test)]
