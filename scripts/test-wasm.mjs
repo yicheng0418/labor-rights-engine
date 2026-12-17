@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 const root=resolve("docs/public-preview/pkg");
-const {default:init,assess_reported_json,demo_shield_json,demo_shield_chinese_json,demo_expose_json}=await import(pathToFileURL(resolve(root,"lre_wasm.mjs")).href);
+const {default:init,assess_reported_json,demo_shield_json,demo_shield_chinese_json,demo_expose_json,demo_worker_journey_json}=await import(pathToFileURL(resolve(root,"lre_wasm.mjs")).href);
 await init({module_or_path:readFileSync(resolve(root,"lre_wasm_bg.wasm"))});
 const sample=JSON.parse(readFileSync("interfaces/examples/reported-wage-request.json","utf8"));
 const assess=v=>JSON.parse(assess_reported_json(JSON.stringify(v)));
@@ -60,3 +60,12 @@ assert.equal(expose(requestFor("pay_promise")).report.monthly_base_difference_fe
 assert.equal(expose({...requestFor("partial_refund"),mode:"real"}).ok,false);
 assert.equal(expose({...requestFor("partial_refund"),amount_fen:1}).ok,false);
 console.log("Compiled WASM Expose: five fictional journeys, view mapping and input boundaries passed");
+
+const journey=await import(pathToFileURL(resolve("docs/public-preview/worker-journey-view.mjs")).href);
+for(const [scenario,received,remaining,unreturned] of [["partial","3,000 元","9,000 元","17,000 元"],["unverified","3,000 元","待核实","待核实"],["met","12,000 元","0 元","8,000 元"]]){
+  const result=JSON.parse(demo_worker_journey_json(JSON.stringify(journey.requestFor(scenario))));
+  const v=journey.viewFor(result,scenario);
+  assert.equal(v.received,received);assert.equal(v.remaining,remaining);assert.equal(v.unreturned,unreturned);
+}
+assert.equal(JSON.parse(demo_worker_journey_json(JSON.stringify({...journey.requestFor("partial"),mode:"real"}))).ok,false);
+console.log("Compiled WASM worker journey: same three reviewed synthetic snapshots, unknown preserved");
