@@ -1,0 +1,26 @@
+[hidden]{display:none!important}
+main{max-width:620px}
+header{padding:8px 0}
+header p{margin:8px 0}
+section{padding:20px}
+#heading:focus-visible{outline:3px solid #bf7e19;outline-offset:5px}
+.stage{color:#455e52;font-weight:650}
+.hero{padding:16px;background:#eaf1ed;border-radius:10px}
+.hero p{margin:0;overflow-wrap:anywhere}
+.amount{font-size:2em;line-height:1.25;font-weight:750;font-variant-numeric:tabular-nums;color:#205b43}
+.small{font-size:.9em}
+.amounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px}
+.amounts div{min-width:0;background:#f5f7f6;padding:12px;border:1px solid #d8e2dc;border-radius:8px}
+dt{color:#455e52}
+dd{margin:4px 0 0;font-weight:700;font-size:1.2em;overflow-wrap:anywhere}
+.next{border-left:4px solid #205b43;padding:0 12px;margin:18px 0}
+.next h3,.next p{margin:6px 0}
+summary{cursor:pointer;min-height:48px;padding:10px 0;overflow-wrap:anywhere}
+summary:focus-visible{outline:3px solid #bf7e19;outline-offset:3px}
+.actions{display:grid;gap:10px;margin:18px 0}
+button{min-height:48px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.actions button{width:100%}
+button.secondary{background:white;color:#205b43;border:1px solid #81988c}
+button:disabled{cursor:not-allowed;opacity:.65}
+#reset{margin-top:8px;width:100%}
+@media(max-width:360px){main{padding:12px}section{padding:14px}}
