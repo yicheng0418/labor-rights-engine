@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self' 'wasm-unsafe-eval';style-src 'self';connect-src 'self';form-action 'none';base-uri 'none';object-src 'none'">
+<title>LRE · 退款进度（虚构案例）</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="worker-journey.css">
+<script type="module" src="worker-journey.mjs"></script>
+</head>
+<body><main>
+<header><p class="tag">LRE · 免费公益研究预览</p><h1>退的钱，真的到了吗？</h1>
+<p>体验同一个虚构案例的三种情况。这里不接收真实资料，不办理案件，也不需要登录。</p>
+<a href="index.html">返回基础知识</a></header>
+<section aria-labelledby="heading">
+<h2 id="heading" tabindex="-1">退款进度</h2>
+<p id="status" role="status">正在加载本地计算；还没有计算结果。</p>
+<div id="result" hidden>
+<p id="stage-label" class="stage"></p>
+<div class="hero"><p>已核实到账小计</p><p id="received" class="amount"></p><p id="receipt-note" class="small"></p></div>
+<dl class="amounts"><div><dt>本次累计退款目标</dt><dd id="target"></dd></div><div><dt>目标尚差多少</dt><dd id="remaining"></dd></div></dl>
+<p id="closure"></p>
+<div class="next"><h3>接下来只做这一件事</h3><p id="action"></p></div>
+<details id="details"><summary>为什么还有其他金额？</summary>
+<dl class="amounts"><div><dt>原先交了多少钱</dt><dd id="fee"></dd></div><div><dt>原收费未返还余额</dt><dd id="unreturned"></dd></div></dl>
+<p>原收费未返还余额与本次退款目标差额不是同一口径，不能相加，也不能直接认定为依法应退金额。</p></details>
+<div class="actions"><button id="next" type="button"></button><button id="back" type="button" class="secondary">上一步</button></div>
+</div>
+<button id="reset" type="button" class="secondary" disabled>退出并清除演示</button>
+<p id="restart" hidden><button id="begin" type="button">重新体验虚构案例</button></p>
+<noscript><p>脚本未启用，不能显示计算结果。仍可查看下方材料提示。</p></noscript>
+</section>
+<section aria-labelledby="help"><h2 id="help">不清楚到账情况怎么办？</h2>
+<p>先核对自己有权取得的银行或支付记录，确认款项对应哪一笔收费。无需在这里上传资料。</p>
+<p>已收到处理文书的真实争议，请及时向当地主管部门或独立专业人员核查适用期限，不要等待本演示。</p>
+<p><a href="expose-guide.html">我说不清遇到了什么问题</a></p></section>
+<p class="muted small">仅限固定虚构材料。计算在浏览器运行，不采集个人输入、不保存记录、不调用模型；同站静态文件访问可能产生托管日志。未开放真实法律服务。</p>
+</main><footer>公益研究预览 · 不承诺退款或胜诉</footer></body></html>
