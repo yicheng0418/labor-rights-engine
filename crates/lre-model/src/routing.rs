@@ -73,6 +73,7 @@ pub struct Rejected{pub adapter_id:String,pub reasons:Vec<Exclusion>}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Candidate{
     pub adapter_id:String,pub config_revision:String,pub tier:ModelTier,pub locality:Locality,
+    pub evidence:EvidenceKind,
     pub attempt_micro_usd:u64,
     /// ceil(attempt_cost / exact-pass fraction), a synthetic planning proxy.
     pub estimated_per_exact_micro_usd:u64,
@@ -135,7 +136,7 @@ pub fn propose(r:&Request,profiles:&[Profile])->Result<Plan,Error>{
         if why.is_empty(){
             let cost=p.attempt_micro_usd.ok_or(Error::InvalidProfile)?;
             eligible.push(Candidate{adapter_id:p.descriptor.adapter_id.clone(),config_revision:p.config_revision.clone(),
-                tier:p.descriptor.tier,locality:p.locality,attempt_micro_usd:cost,estimated_per_exact_micro_usd:estimate(cost,s).ok_or(Error::Overflow)?,
+                tier:p.descriptor.tier,locality:p.locality,evidence:p.evidence,attempt_micro_usd:cost,estimated_per_exact_micro_usd:estimate(cost,s).ok_or(Error::Overflow)?,
                 human_review_required:true});
         }else{rejected.push(Rejected{adapter_id:p.descriptor.adapter_id.clone(),reasons:why});}
     }
