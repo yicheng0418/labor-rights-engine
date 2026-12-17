@@ -40,6 +40,14 @@ pub fn demo_expose_json(request:&str)->String{
         Err(code)=>json!({"ok":false,"error":code}).to_string(),
     }
 }
+/// Fixed reviewed fictional worker journey; no user facts or real authorizations.
+#[wasm_bindgen]
+pub fn demo_worker_journey_json(request:&str)->String{
+    match lre_api::worker_journey_fixture::evaluate_json(request.as_bytes()){
+        Ok(report)=>json!({"ok":true,"report":report}).to_string(),
+        Err(code)=>json!({"ok":false,"error":code}).to_string(),
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -52,6 +60,15 @@ mod tests {
     #[test]fn expose_rejects_private_fields_without_echo(){
         let req=r#"{"schema_version":"1","mode":"synthetic_fixture","scenario":"partial_refund","name":"private-marker"}"#;
         let r=demo_expose_json(req);assert!(!r.contains("private-marker"));assert_eq!(serde_json::from_str::<Value>(&r).unwrap()["ok"],false);
+    }
+    #[test]fn worker_journey_matches_native_and_rejects_private_fields(){
+        for scenario in ["partial","unverified","met"]{
+            let req=json!({"schema_version":"1","mode":"synthetic_fixture","scenario":scenario}).to_string();
+            let result:Value=serde_json::from_str(&demo_worker_journey_json(&req)).unwrap();
+            assert_eq!(result["report"],serde_json::to_value(lre_api::worker_journey_fixture::evaluate_json(req.as_bytes()).unwrap()).unwrap());
+        }
+        let invalid=demo_worker_journey_json(r#"{"schema_version":"1","mode":"synthetic_fixture","scenario":"partial","name":"private-marker"}"#);
+        assert!(!invalid.contains("private-marker"));assert_eq!(serde_json::from_str::<Value>(&invalid).unwrap()["ok"],false);
     }
     const SAMPLE:&str=include_str!("../../../interfaces/examples/reported-wage-request.json");
     fn run(v:&str)->Value{serde_json::from_str(&assess_reported_json(v)).unwrap()}
