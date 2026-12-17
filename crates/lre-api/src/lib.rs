@@ -5,6 +5,7 @@ pub mod shield_explain;
 pub mod shield_benchmark;
 pub mod fact_ingest;
 pub mod expose_fixture;
+pub mod worker_journey_fixture;
 use lre_core::{assessment as a, procedure as p};
 use serde::{Deserialize, Serialize};
 
