@@ -102,3 +102,7 @@ crates/lre-core/src/expose.rs，仅Synthetic模式。一个虚构求职者的一
 
 ## 21. EXPOSE-006M 受控事务与合成阶段收尾（2026-12-17）
 [收尾验收规范](model-controlled-closeout-v0.1.zh-CN.md)、[单账本受控执行](../../crates/lre-model/src/controlled.rs)及[恢复账本](../../crates/lre-model/src/recovery.rs)已提交。合成单账本准入、持久化开始/结束回执、本地回放、双角色审核、重启不恢复旧授权、持久撤销、1536/2048事件保护尾；14项新增测试，CI另核。006A-M合成研究基线收束，真实独立盲测、实际授权/人员/法律审核、生产存储与隔离网络执行、实际支付和服务门槛均未完成。下一步回归劳动者权益兑现主链的虚构案例联调，不继续无目标扩大模型治理支线。Shield及CRE独立边界保持。
+
+
+## 22. EXPOSE-007A 劳动者权益兑现全链路联调（2026-12-17）
+[劳动者视角验收协议](worker-journey-v0.1.zh-CN.md)、[权益兑现视图](../../crates/lre-human/src/expose_journey.rs)、[跨crate合成集成测试](../../crates/lre-model/tests/worker_journey.rs)已提交。006M回放候选与独立证据快照明确分离，复用证据图/调查/救济及Human Network交付审核；部分到账、未核实转账、目标已覆盖、版本更正与撤回；9项Linux集成测试，CI另核。不是自动事实提升、真实法律服务、实际派单/报酬或上线。007B拟以无模型静态用户导览验证理解成本，真实模式仍关闭。
