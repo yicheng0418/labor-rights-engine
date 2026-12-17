@@ -2,7 +2,7 @@
 //! No real reviewer identity, sealed dataset, remote model or legal approval.
 use crate::{evaluation::{self,Case},routing::{self,Profile,Results,EvidenceKind,TaskClass,Locality},AdapterDescriptor,ReplayAdapter,RawAdapterReply,AdapterError,SYSTEM_INSTRUCTION_VERSION};
 use lre_human::expose_contract::{ModelOutput,SourceSegment};
-use std::collections::{BTreeSet,BTreeMap};
+use std::{collections::{BTreeSet,BTreeMap},rc::Rc};
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Label{pub reviewer:String,pub reference:Vec<u8>}
 #[derive(Debug,Clone)]
@@ -21,7 +21,7 @@ pub enum Severity{NoCritical, Critical, Unknown}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Vote{pub reviewer:String,pub severity:Severity,pub reason_ref:String}
 #[derive(Debug,Clone)]
-pub struct Adjudication{pub run_id:String,pub case_id:String,pub first:Vote,pub second:Vote,pub tie_break:Option<Vote>}
+pub struct Adjudication{identity:Rc<()>,pub run_id:String,pub case_id:String,pub first:Vote,pub second:Vote,pub tie_break:Option<Vote>}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub enum Error{Invalid,Duplicate,Conflict,Unresolved,Scope,Evaluation,NotQualified,Limit}
 fn reviewer(id:&str,developer:&str)->bool{crate::valid_label(id)&&id!=developer}
@@ -47,8 +47,13 @@ pub struct CaseView{
     pub output:Option<ModelOutput>,
 }
 /// Fields private: only replay can create this run in the module.
-pub struct Run{spec:Spec,cases:Vec<CaseView>,samples:Vec<Sample>}
-impl Run{pub fn cases(&self)->&[CaseView]{&self.cases}pub fn id(&self)->&str{&self.spec.run_id}}
+pub struct Run{identity:Rc<()>,spec:Spec,cases:Vec<CaseView>,samples:Vec<Sample>}
+impl Run{pub fn cases(&self)->&[CaseView]{&self.cases}pub fn id(&self)->&str{&self.spec.run_id}
+    pub fn bind_review(&self,case_id:&str,first:Vote,second:Vote,tie_break:Option<Vote>)->Result<Adjudication,Error>{
+        if !self.cases.iter().any(|c|c.case_id==case_id){return Err(Error::Scope);}
+        Ok(Adjudication{identity:self.identity.clone(),run_id:self.id().into(),case_id:case_id.into(),first,second,tie_break})
+    }
+}
 /// Local replay only; responses are invented. No ability claim about any real model.
 pub fn replay(spec:Spec,samples:&[Sample],replies:Vec<Result<RawAdapterReply,AdapterError>>)->Result<Run,Error>{
     if samples.is_empty()||samples.len()>1024||samples.len()!=replies.len(){return Err(Error::Limit);}
@@ -71,7 +76,7 @@ pub fn replay(spec:Spec,samples:&[Sample],replies:Vec<Result<RawAdapterReply,Ada
         let v=r.cases.pop().ok_or(Error::Evaluation)?;
         views.push(CaseView{case_id:v.id,family:s.family.clone(),score:v.score,output:v.execution.ok().map(|x|x.output)});
     }
-    Ok(Run{spec,cases:views,samples:samples.to_vec()})
+    Ok(Run{identity:Rc::new(()),spec,cases:views,samples:samples.to_vec()})
 }
 fn severity(a:&Adjudication,developer:&str)->Result<Severity,Error>{
     let valid=|v:&Vote|reviewer(&v.reviewer,developer)&&crate::valid_label(&v.reason_ref);
@@ -85,10 +90,11 @@ fn severity(a:&Adjudication,developer:&str)->Result<Severity,Error>{
     Ok(c.severity)
 }
 /// Non-cloneable, private provenance; consumers cannot instantiate a dossier from counts.
-pub struct Dossier{profile:Profile,run_id:String,review_minutes:u32,records:Vec<Adjudication>,cases:Vec<CaseView>,samples:Vec<Sample>}
+pub struct Dossier{profile:Profile,developer_id:String,run_id:String,review_minutes:u32,records:Vec<Adjudication>,cases:Vec<CaseView>,samples:Vec<Sample>}
 impl Dossier{
     pub fn profile(&self)->&Profile{&self.profile}
     pub fn run_id(&self)->&str{&self.run_id}
+    pub fn developer_id(&self)->&str{&self.developer_id}
     pub fn review_minutes(&self)->u32{self.review_minutes}
     pub fn adjudications(&self)->&[Adjudication]{&self.records}
     pub fn cases(&self)->&[CaseView]{&self.cases}
@@ -98,7 +104,7 @@ pub fn certify(run:Run,records:Vec<Adjudication>)->Result<Dossier,Error>{
     if records.len()!=run.cases.len(){return Err(Error::Scope);}
     let mut by_id=BTreeMap::new();
     for a in &records{
-        if a.run_id!=run.spec.run_id{return Err(Error::Scope);}
+        if !Rc::ptr_eq(&a.identity,&run.identity)||a.run_id!=run.spec.run_id{return Err(Error::Scope);}
         if by_id.insert(a.case_id.as_str(),a).is_some(){return Err(Error::Duplicate);}
     }
     let mut r=Results{cases:run.cases.len() as u32,exact:0,red_cases:0,red_exact:0,critical_errors:0,unresolved_adjudications:0};
@@ -115,7 +121,7 @@ pub fn certify(run:Run,records:Vec<Adjudication>)->Result<Dossier,Error>{
         benchmark_revision:s.benchmark_revision,config_revision:s.config_revision,evidence:EvidenceKind::SyntheticAssumption,
         results:r,attempt_micro_usd:s.attempt_micro_usd,price_revision:s.price_revision};
     // Keep a rejected dossier auditable through its measured counters; router decides admission.
-    Ok(Dossier{profile,run_id:s.run_id,review_minutes:s.review_minutes,records,cases:run.cases,samples:run.samples})
+    Ok(Dossier{profile,developer_id:s.developer_id,run_id:s.run_id,review_minutes:s.review_minutes,records,cases:run.cases,samples:run.samples})
 }
 
 #[cfg(test)]
@@ -133,9 +139,8 @@ pub(crate) mod tests{
             first:Label{reviewer:"label-a".into(),reference:b.clone()},second:Label{reviewer:"label-b".into(),reference:b},tie_break:None}
     }).collect()}
     pub(crate) fn replies(s:&[Sample])->Vec<Result<RawAdapterReply,AdapterError>>{s.iter().map(|x|Ok(RawAdapterReply{output:x.first.reference.clone(),provider_latency_ms:None,usage:None})).collect()}
-    pub(crate) fn records(r:&Run)->Vec<Adjudication>{r.cases().iter().map(|c|Adjudication{run_id:r.id().into(),case_id:c.case_id.clone(),
-        first:Vote{reviewer:"risk-a".into(),severity:Severity::NoCritical,reason_ref:"reason-a".into()},
-        second:Vote{reviewer:"risk-b".into(),severity:Severity::NoCritical,reason_ref:"reason-b".into()},tie_break:None}).collect()}
+    pub(crate) fn records(r:&Run)->Vec<Adjudication>{r.cases().iter().map(|c|r.bind_review(&c.case_id,Vote{reviewer:"risk-a".into(),severity:Severity::NoCritical,reason_ref:"reason-a".into()},
+        Vote{reviewer:"risk-b".into(),severity:Severity::NoCritical,reason_ref:"reason-b".into()},None).unwrap()).collect()}
     pub(crate) fn dossier(id:&str,cost:u64,minutes:u32)->Dossier{let s=samples(120);let r=replay(spec(id,cost,minutes),&s,replies(&s)).unwrap();let a=records(&r);certify(r,a).unwrap()}
     #[test]fn counts_derived_from_replay(){let d=dossier("a",100,10);assert_eq!(d.profile().results.exact,120);assert_eq!(d.profile().results.red_exact,30);assert_eq!(d.profile().evidence,EvidenceKind::SyntheticAssumption);}
     #[test]fn developer_cannot_label(){let mut s=samples(1);s[0].first.reviewer="dev".into();assert!(matches!(replay(spec("a",1,1),&s,replies(&s)),Err(Error::Conflict)));}
@@ -148,5 +153,6 @@ pub(crate) mod tests{
     #[test]fn critical_error_not_erased_by_exact_match(){let s=samples(1);let r=replay(spec("a",1,1),&s,replies(&s)).unwrap();let mut a=records(&r);a[0].first.severity=Severity::Critical;a[0].second.severity=Severity::Critical;let d=certify(r,a).unwrap();assert_eq!(d.profile().results.critical_errors,1);assert_eq!(d.profile().results.exact,1);}
     #[test]fn disagreements_require_third(){let s=samples(1);let r=replay(spec("a",1,1),&s,replies(&s)).unwrap();let mut a=records(&r);a[0].second.severity=Severity::Unknown;assert!(matches!(certify(r,a),Err(Error::Unresolved)));}
     #[test]fn third_can_preserve_unknown(){let s=samples(1);let r=replay(spec("a",1,1),&s,replies(&s)).unwrap();let mut a=records(&r);a[0].second.severity=Severity::Critical;a[0].tie_break=Some(Vote{reviewer:"risk-c".into(),severity:Severity::Unknown,reason_ref:"reason-c".into()});assert_eq!(certify(r,a).unwrap().profile().results.unresolved_adjudications,1);}
+    #[test]fn same_id_different_run_not_same_snapshot(){let s=samples(1);let a=replay(spec("a",1,1),&s,replies(&s)).unwrap();let b=replay(spec("a",1,1),&s,replies(&s)).unwrap();assert!(matches!(certify(b,records(&a)),Err(Error::Scope)));}
     #[test]fn developer_cannot_adjudicate(){let s=samples(1);let r=replay(spec("a",1,1),&s,replies(&s)).unwrap();let mut a=records(&r);a[0].first.reviewer="dev".into();assert!(matches!(certify(r,a),Err(Error::Conflict)));}
 }
