@@ -1,6 +1,8 @@
 //! EXPOSE-006J synthetic shared resource ledger. No execution, network or payments.
 use crate::{capability::Dossier,routing::{self,Request,Route,Candidate,Gate,Mode,EvidenceKind}};
-use std::{collections::BTreeMap,rc::Rc};
+use std::{collections::{BTreeMap,BTreeSet},rc::Rc};
+use crate::{ModelExecutor,ReplayAdapter,RawAdapterReply,AdapterError,ExecutionError};
+use lre_human::expose_contract::{SourceSegment,ModelOutput,validate_request_context};
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 enum Role{Registrar,Worker,Allocator,Finance}
 pub struct Access{identity:Rc<()>,role:Role}
@@ -13,16 +15,20 @@ pub enum State{Reserved,Started,CompletedCandidate,Withheld,Cancelled}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Order{pub id:String,pub task_id:String,pub material_revision:String,pub run_id:String,
     pub candidate:Candidate,pub minutes:u32,pub state:State}
+pub struct CandidateTicket{identity:Rc<()>,order_id:String,output:ModelOutput}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum ReplayFailure{Dispatch,Execution(ExecutionError)}
 pub struct Proposal{identity:Rc<()>,generation:u64,task_id:String,material_revision:String,run_id:String,candidate:Candidate,minutes:u32}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub struct Balance{pub free_micro_usd:u64,pub free_minutes:u32,pub reserved_micro_usd:u64,pub reserved_minutes:u32,
     pub consumed_micro_usd:u64,pub consumed_minutes:u32}
 #[derive(Debug,Clone,PartialEq,Eq)]
-pub enum Error{RealDisabled,Foreign,Forbidden,Invalid,Duplicate,Missing,Stale,NotEligible,Limit,Overflow,State,Routing(routing::Error)}
+pub enum Error{RealDisabled,Foreign,Forbidden,Invalid,Duplicate,Missing,Stale,NotEligible,Limit,Overflow,State,Invariant,Routing(routing::Error)}
 pub struct Pool{
     identity:Rc<()>,now:u64,generation:u64,initial_money:u64,initial_minutes:u32,
     free_money:u64,free_minutes:u32,consumed_money:u64,consumed_minutes:u32,
     dossiers:BTreeMap<String,Registered>,tasks:BTreeMap<String,Task>,orders:BTreeMap<String,Order>,
+    revisions:BTreeSet<(String,String)>,materials:BTreeMap<String,Vec<SourceSegment>>,
 }
 impl Pool{
     pub fn new(mode:Mode,now:u64,money:u64,minutes:u32)->Result<(Self,Authorities),Error>{
@@ -30,7 +36,7 @@ impl Pool{
         let identity=Rc::new(());let access=|role|Access{identity:identity.clone(),role};
         let a=Authorities{registrar:access(Role::Registrar),worker:access(Role::Worker),allocator:access(Role::Allocator),finance:access(Role::Finance)};
         Ok((Self{identity,now,generation:0,initial_money:money,initial_minutes:minutes,free_money:money,free_minutes:minutes,
-            consumed_money:0,consumed_minutes:0,dossiers:BTreeMap::new(),tasks:BTreeMap::new(),orders:BTreeMap::new()},a))
+            consumed_money:0,consumed_minutes:0,dossiers:BTreeMap::new(),tasks:BTreeMap::new(),orders:BTreeMap::new(),revisions:BTreeSet::new(),materials:BTreeMap::new()},a))
     }
     fn role(&self,a:&Access,r:Role)->Result<(),Error>{
         if !Rc::ptr_eq(&self.identity,&a.identity){return Err(Error::Foreign);}
@@ -61,14 +67,16 @@ impl Pool{
         if !Self::valid_task(&t){return Err(Error::Invalid);}
         if self.tasks.len()>=256{return Err(Error::Limit);}
         if self.tasks.contains_key(&t.id){return Err(Error::Duplicate);}
-        self.bump()?;self.tasks.insert(t.id.clone(),t);Ok(())
+        if self.revisions.len()>=1024{return Err(Error::Limit);}
+        self.bump()?;self.revisions.insert((t.id.clone(),t.material_revision.clone()));self.tasks.insert(t.id.clone(),t);Ok(())
     }
     pub fn revise(&mut self,a:&Access,t:Task)->Result<(),Error>{
         self.role(a,Role::Worker)?;
         if !Self::valid_task(&t){return Err(Error::Invalid);}
         if self.tasks.get(&t.id).ok_or(Error::Missing)?.material_revision==t.material_revision{return Err(Error::Invalid);}
-        // Once an order exists, its material version can never be reused for this task.
-        if self.orders.values().any(|o|o.task_id==t.id&&o.material_revision==t.material_revision){return Err(Error::Invalid);}
+        // Every prior material revision is retired, even if no order used it.
+        if self.revisions.contains(&(t.id.clone(),t.material_revision.clone())){return Err(Error::Invalid);}
+        if self.revisions.len()>=1024{return Err(Error::Limit);}
         self.bump()?;self.tasks.insert(t.id.clone(),t);Ok(())
     }
     fn available(&self,id:&str)->bool{self.dossiers.get(id).is_some_and(|x|!x.revoked&&x.expires>=self.now)}
@@ -84,7 +92,7 @@ impl Pool{
     pub fn propose(&self,a:&Access,task_id:&str)->Result<Proposal,Error>{
         self.role(a,Role::Allocator)?;
         let t=self.tasks.get(task_id).ok_or(Error::Missing)?;
-        if self.orders.values().any(|o|o.task_id==task_id&&o.state!=State::Cancelled){return Err(Error::Duplicate);}
+        if self.blocked(t){return Err(Error::Duplicate);}
         let(id,c,m)=self.select(t)?;
         Ok(Proposal{identity:self.identity.clone(),generation:self.generation,task_id:t.id.clone(),material_revision:t.material_revision.clone(),run_id:id,candidate:c,minutes:m})
     }
@@ -101,8 +109,8 @@ impl Pool{
         if p.generation!=self.generation{return Err(Error::Stale);}
         if !crate::valid_label(id){return Err(Error::Invalid);}
         if self.orders.len()>=256{return Err(Error::Limit);}
-        if self.orders.contains_key(id)||self.orders.values().any(|o|o.task_id==p.task_id&&o.state!=State::Cancelled){return Err(Error::Duplicate);}
         let t=self.tasks.get(&p.task_id).ok_or(Error::Missing)?;
+        if self.orders.contains_key(id)||self.blocked(t){return Err(Error::Duplicate);}
         let(run,c,m)=self.select(t)?;
         if t.material_revision!=p.material_revision||run!=p.run_id||c!=p.candidate||m!=p.minutes{return Err(Error::Stale);}
         let money=self.free_money.checked_sub(c.attempt_micro_usd).ok_or(Error::NotEligible)?;
@@ -152,12 +160,75 @@ impl Pool{
         self.bump()?;self.free_money=money;self.free_minutes=minutes;self.consumed_money=used_money;self.consumed_minutes=used_minutes;
         self.orders.get_mut(id).ok_or(Error::Missing)?.state=state;Ok(())
     }
+    /// Independently reconstruct reserves and consumed resources from orders, not residuals.
     pub fn balance(&self,a:&Access)->Result<Balance,Error>{
         self.role(a,Role::Finance)?;
-        Ok(Balance{free_micro_usd:self.free_money,free_minutes:self.free_minutes,
-            reserved_micro_usd:self.initial_money-self.free_money-self.consumed_money,
-            reserved_minutes:self.initial_minutes-self.free_minutes-self.consumed_minutes,
-            consumed_micro_usd:self.consumed_money,consumed_minutes:self.consumed_minutes})
+        let(mut rm,mut rt,mut cm,mut ct)=(0u64,0u32,0u64,0u32);
+        for o in self.orders.values(){
+            let (m,t)=match o.state{
+                State::Reserved|State::Started=>(&mut rm,&mut rt),
+                State::CompletedCandidate|State::Withheld=>(&mut cm,&mut ct),
+                State::Cancelled=>continue,
+            };
+            *m=m.checked_add(o.candidate.attempt_micro_usd).ok_or(Error::Invariant)?;
+            *t=t.checked_add(o.minutes).ok_or(Error::Invariant)?;
+        }
+        if cm!=self.consumed_money||ct!=self.consumed_minutes||
+            self.free_money.checked_add(rm).and_then(|v|v.checked_add(cm))!=Some(self.initial_money)||
+            self.free_minutes.checked_add(rt).and_then(|v|v.checked_add(ct))!=Some(self.initial_minutes){return Err(Error::Invariant);}
+        Ok(Balance{free_micro_usd:self.free_money,free_minutes:self.free_minutes,reserved_micro_usd:rm,reserved_minutes:rt,consumed_micro_usd:cm,consumed_minutes:ct})
+    }
+    /// Explicit protective sweep after a revocation, expiry or revision.
+    /// Reserved work releases; started work remains charged and is withheld.
+    pub fn reap_stale(&mut self,a:&Access)->Result<usize,Error>{
+        self.role(a,Role::Finance)?;
+        let ids:Vec<_>=self.orders.values().filter(|o|matches!(o.state,State::Reserved|State::Started)&&!self.current(o)).map(|o|o.id.clone()).collect();
+        let(mut fm,mut ft,mut cm,mut ct)=(self.free_money,self.free_minutes,self.consumed_money,self.consumed_minutes);
+        for id in &ids{
+            let o=&self.orders[id];
+            let(m,t)=if o.state==State::Reserved{(&mut fm,&mut ft)}else{(&mut cm,&mut ct)};
+            *m=m.checked_add(o.candidate.attempt_micro_usd).ok_or(Error::Invariant)?;
+            *t=t.checked_add(o.minutes).ok_or(Error::Invariant)?;
+        }
+        if !ids.is_empty(){
+            self.bump()?;self.free_money=fm;self.free_minutes=ft;self.consumed_money=cm;self.consumed_minutes=ct;
+            for id in &ids{let o=self.orders.get_mut(id).ok_or(Error::Invariant)?;o.state=if o.state==State::Reserved{State::Cancelled}else{State::Withheld};}
+        }
+        Ok(ids.len())
+    }
+    /// Only local ReplayAdapter, with the exact frozen task material. Never a network call.
+    /// Failure is charged conservatively and cannot create a candidate ticket.
+    pub fn execute_replay(&mut self,a:&Access,id:&str,reply:Result<RawAdapterReply,AdapterError>)->Result<CandidateTicket,ReplayFailure>{
+        self.role(a,Role::Allocator).map_err(|_|ReplayFailure::Dispatch)?;
+        let o=self.orders.get(id).ok_or(ReplayFailure::Dispatch)?;
+        if o.state!=State::Reserved||!self.current(o){return Err(ReplayFailure::Dispatch);}
+        let segments=self.materials.get(&o.task_id).ok_or(ReplayFailure::Dispatch)?.clone();
+        let task_id=o.task_id.clone();
+        let descriptor=self.dossiers.get(&o.run_id).ok_or(ReplayFailure::Dispatch)?.dossier.profile().descriptor.clone();
+        self.start(a,id).map_err(|_|ReplayFailure::Dispatch)?;
+        let adapter=match reply{Ok(r)=>ReplayAdapter::responding(descriptor,r),Err(e)=>ReplayAdapter::failing(descriptor,e)};
+        match ModelExecutor.execute(&adapter,&task_id,&segments,None){
+            Ok(result)=>{
+                if self.finish(a,id).map_err(|_|ReplayFailure::Dispatch)?!=State::CompletedCandidate{return Err(ReplayFailure::Dispatch);}
+                Ok(CandidateTicket{identity:self.identity.clone(),order_id:id.into(),output:result.output})
+            }
+            Err(e)=>{
+                let o=self.orders.get(id).ok_or(ReplayFailure::Dispatch)?;
+                let money=self.consumed_money.checked_add(o.candidate.attempt_micro_usd).ok_or(ReplayFailure::Dispatch)?;
+                let minutes=self.consumed_minutes.checked_add(o.minutes).ok_or(ReplayFailure::Dispatch)?;
+                self.bump().map_err(|_|ReplayFailure::Dispatch)?;self.consumed_money=money;self.consumed_minutes=minutes;
+                self.orders.get_mut(id).ok_or(ReplayFailure::Dispatch)?.state=State::Withheld;
+                Err(ReplayFailure::Execution(e))
+            }
+        }
+    }
+    /// A fresh read only: already returned copies cannot be remotely erased.
+    pub fn read_candidate<'a>(&self,a:&Access,t:&'a CandidateTicket)->Result<&'a ModelOutput,Error>{
+        self.role(a,Role::Worker)?;
+        if !Rc::ptr_eq(&t.identity,&self.identity){return Err(Error::Foreign);}
+        let o=self.orders.get(&t.order_id).ok_or(Error::Missing)?;
+        if o.state!=State::CompletedCandidate||!self.current(o){return Err(Error::Stale);}
+        Ok(&t.output)
     }
     /// Historical state only; a completed candidate is never a verified fact or serving ticket.
     pub fn view(&self,a:&Access,id:&str)->Result<Order,Error>{
