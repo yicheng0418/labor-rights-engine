@@ -4,6 +4,8 @@
 
 pub mod evaluation;
 pub mod routing;
+pub mod capability;
+pub mod dispatch;
 
 use lre_human::expose_contract::{
     validate_request_context, Error as ContractError, ModelOutput, SourceSegment,
