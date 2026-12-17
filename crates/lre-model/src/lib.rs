@@ -1,11 +1,13 @@
 //! EXPOSE-006G: provider-neutral model adapter boundary.
-//! This crate contains no network client, API key handling, persistence, retries or automatic fallback.
+//! This crate contains no network client, API key handling, retries or automatic fallback. Linux synthetic metadata journal only.
 #![forbid(unsafe_code)]
 
 pub mod evaluation;
 pub mod routing;
 pub mod capability;
 pub mod dispatch;
+#[cfg(target_os = "linux")]
+pub mod recovery;
 
 use lre_human::expose_contract::{
     validate_request_context, Error as ContractError, ModelOutput, SourceSegment,
