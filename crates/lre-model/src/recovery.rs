@@ -4,6 +4,7 @@
 use serde::{Serialize,Deserialize};
 use std::{collections::{BTreeMap,BTreeSet},fs::{File,OpenOptions},io::{Read,Write,Seek,SeekFrom},path::Path};
 use crate::{routing::Mode,dispatch::{Order,State as DispatchState}};
+use std::os::unix::fs::OpenOptionsExt;
 const MAX_BYTES:usize=8*1024*1024;
 const MAX_LINE:usize=4096;
 const MAX_EVENTS:usize=2048;
@@ -43,7 +44,7 @@ pub enum Command{
 }
 #[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize)]
 #[serde(tag="type",deny_unknown_fields)]
-enum Event{Init{journal_id:String,money:u64,minutes:u32},Apply{command_id:String,command:Command}}
+enum Event{Init{schema_version:u32,journal_id:String,money:u64,minutes:u32},Apply{command_id:String,command:Command}}
 #[derive(Debug,Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Record{sequence:u64,previous:u64,event:Event}
@@ -148,9 +149,9 @@ impl Journal{
     pub fn create(path:&Path,mode:Mode,id:&str,money:u64,minutes:u32)->Result<Self,Error>{
         if mode!=Mode::Synthetic{return Err(Error::RealDisabled);}
         let ledger=Ledger::new(id.into(),money,minutes)?;
-        let mut file=OpenOptions::new().read(true).write(true).create_new(true).open(path).map_err(|_|Error::Io)?;
+        let mut file=OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(path).map_err(|_|Error::Io)?;
         file.try_lock().map_err(|_|Error::Locked)?;
-        let(b,last)=encode(Record{sequence:0,previous:0,event:Event::Init{journal_id:id.into(),money,minutes}})?;
+        let(b,last)=encode(Record{sequence:0,previous:0,event:Event::Init{schema_version:1,journal_id:id.into(),money,minutes}})?;
         file.write_all(&b).and_then(|_|file.sync_all()).map_err(|_|Error::Io)?;
         let parent=path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));
         File::open(parent).and_then(|f|f.sync_all()).map_err(|_|Error::Io)?;
@@ -174,7 +175,7 @@ impl Journal{
             last=Receipt{sequence:r.sequence,checksum:frame.checksum};
             if last==anchor{anchored=true;}
             match r.event{
-                Event::Init{journal_id,money,minutes} if i==0=>{
+                Event::Init{schema_version:1,journal_id,money,minutes} if i==0=>{
                     if journal_id!=id{return Err(Error::Anchor);}
                     ledger=Some(Ledger::new(journal_id,money,minutes).map_err(|_|Error::Corrupt)?);
                 }
@@ -213,5 +214,160 @@ impl Journal{
         staged.commands.insert(id.into(),(c.clone(),last));self.ledger=staged;self.last=last;self.bytes+=b.len();
         if c==Command::Recover{self.recovery_required=false;}
         Ok(Applied::Committed(last))
+    }
+}
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use std::{fs, path::PathBuf, sync::atomic::{AtomicU64,Ordering}};
+    static NEXT:AtomicU64=AtomicU64::new(0);
+    struct Temp{dir:PathBuf}
+    impl Temp{
+        fn new()->Self{
+            loop{
+                let dir=std::env::temp_dir().join(format!("lre-recovery-{}-{}",std::process::id(),NEXT.fetch_add(1,Ordering::Relaxed)));
+                match fs::create_dir(&dir){Ok(())=>return Self{dir},Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,Err(e)=>panic!("{e}")}
+            }
+        }
+        fn path(&self)->PathBuf{self.dir.join("journal.jsonl")}
+    }
+    impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.dir);}}
+    fn create(t:&Temp)->Journal{Journal::create(&t.path(),Mode::Synthetic,"test",300,30).unwrap()}
+    fn r(id:&str,task:&str,rev:&str)->Command{Command::Reserve{reservation:Reservation{order_id:id.into(),task_id:task.into(),
+        material_revision:rev.into(),authorization_revision:"auth-v1".into(),run_id:"run-a".into(),adapter_id:"a".into(),config_revision:"cfg".into(),money:100,minutes:10}}}
+    fn start(id:&str,rev:&str)->Command{Command::Start{order_id:id.into(),material_revision:rev.into(),authorization_revision:"auth-v1".into()}}
+    fn append(j:&mut Journal,id:&str,c:Command)->Receipt{match j.append(id,c).unwrap(){Applied::Committed(r)=>r,_=>panic!("expected fresh commit")}}
+    fn open(t:&Temp,a:Receipt)->Journal{Journal::open(&t.path(),Mode::Synthetic,"test",a).unwrap()}
+    #[test]fn durable_reserve_then_restart_releases_after_recovery(){
+        let t=Temp::new();let mut j=create(&t);let a=append(&mut j,"reserve",r("o","t","v1"));drop(j);
+        let mut j=open(&t,a);assert!(j.recovery_required());assert_eq!(j.balance().unwrap().reserved_money,100);
+        assert_eq!(j.append("start",start("o","v1")),Err(Error::RecoveryRequired));
+        append(&mut j,"recover",Command::Recover);assert_eq!(j.entry("o").unwrap().state,State::Cancelled);assert_eq!(j.balance().unwrap().available_money,300);
+    }
+    #[test]fn started_uncertain_never_auto_retries(){
+        let t=Temp::new();let mut j=create(&t);append(&mut j,"reserve",r("o","t","v1"));let a=append(&mut j,"start",start("o","v1"));drop(j);
+        let mut j=open(&t,a);append(&mut j,"recover",Command::Recover);let b=j.balance().unwrap();
+        assert_eq!((b.available_money,b.uncertain_money,b.uncertain_minutes),(200,100,10));
+        assert_eq!(j.append("retry",r("o2","t","v2")),Err(Error::State));
+        assert_eq!(j.append("start",start("o","v1")),Ok(Applied::AlreadyCommitted(a)));
+        assert_eq!(j.entry("o").unwrap().state,State::Uncertain);
+    }
+    #[test]fn complete_metadata_is_historical_only(){
+        let t=Temp::new();let mut j=create(&t);append(&mut j,"r",r("o","t","v1"));append(&mut j,"s",start("o","v1"));
+        let a=append(&mut j,"done",Command::Complete{order_id:"o".into()});drop(j);
+        let mut j=open(&t,a);append(&mut j,"recover",Command::Recover);
+        assert_eq!(j.entry("o").unwrap().state,State::CompletedMetadata);
+        assert_eq!(j.balance().unwrap().consumed_money,100);
+        assert_eq!(j.append("again",r("o2","t","v1")),Err(Error::State));
+    }
+    #[test]fn duplicate_command_does_not_write_or_charge(){
+        let t=Temp::new();let mut j=create(&t);let a=append(&mut j,"r",r("o","t","v1"));let len=fs::metadata(t.path()).unwrap().len();
+        assert_eq!(j.append("r",r("o","t","v1")),Ok(Applied::AlreadyCommitted(a)));
+        assert_eq!(j.append("r",r("o2","t","v1")),Err(Error::DuplicateConflict));assert_eq!(fs::metadata(t.path()).unwrap().len(),len);
+        assert_eq!(j.balance().unwrap().reserved_money,100);
+    }
+    #[test]fn same_recovery_id_cannot_unlock_next_restart(){
+        let t=Temp::new();let j=create(&t);let a=j.receipt();drop(j);
+        let mut j=open(&t,a);let b=append(&mut j,"recover-1",Command::Recover);drop(j);
+        let mut j=open(&t,b);assert_eq!(j.append("recover-1",Command::Recover),Ok(Applied::AlreadyCommitted(b)));
+        assert!(j.recovery_required());assert_eq!(j.append("r",r("o","t","v1")),Err(Error::RecoveryRequired));
+        append(&mut j,"recover-2",Command::Recover);assert!(!j.recovery_required());
+    }
+    #[test]fn wrong_authorization_revision_rejected(){
+        let t=Temp::new();let mut j=create(&t);append(&mut j,"r",r("o","t","v1"));
+        assert_eq!(j.append("s",Command::Start{order_id:"o".into(),material_revision:"v1".into(),authorization_revision:"old".into()}),Err(Error::State));
+        assert_eq!(j.entry("o").unwrap().state,State::Reserved);
+    }
+    #[test]fn invalidation_is_sticky(){
+        let t=Temp::new();let mut j=create(&t);append(&mut j,"r",r("o","t","v1"));append(&mut j,"s",start("o","v1"));
+        let a=append(&mut j,"revoke",Command::Invalidate{task_id:"t".into(),material_revision:"v1".into()});drop(j);
+        let mut j=open(&t,a);append(&mut j,"recover",Command::Recover);assert_eq!(j.entry("o").unwrap().state,State::Uncertain);
+        assert_eq!(j.append("r2",r("o2","t","v1")),Err(Error::State));
+    }
+    #[test]fn uncertainty_requires_two_distinct_review_ids_and_never_releases(){
+        let t=Temp::new();let mut j=create(&t);append(&mut j,"r",r("o","t","v1"));append(&mut j,"s",start("o","v1"));
+        append(&mut j,"cancel",Command::Cancel{order_id:"o".into()});
+        let reconcile=|b:&str|Command::ReconcileConsumed{order_id:"o".into(),reviewer_a:"reviewer-a".into(),reviewer_b:b.into(),evidence_ref:"evidence".into()};
+        assert_eq!(j.append("review",reconcile("reviewer-a")),Err(Error::Invalid));
+        append(&mut j,"review",reconcile("reviewer-b"));let b=j.balance().unwrap();assert_eq!((b.uncertain_money,b.consumed_money,b.available_money),(0,100,200));
+        assert_eq!(j.append("retry",r("o2","t","v1")),Err(Error::State));
+    }
+    #[test]fn torn_tail_stops_recovery(){
+        let t=Temp::new();let j=create(&t);let a=j.receipt();drop(j);
+        OpenOptions::new().append(true).open(t.path()).unwrap().write_all(b"{\"record\":").unwrap();
+        assert!(matches!(Journal::open(&t.path(),Mode::Synthetic,"test",a),Err(Error::Corrupt)));
+    }
+    #[test]fn changed_record_detected(){
+        let t=Temp::new();let mut j=create(&t);let a=append(&mut j,"r",r("o","t","v1"));drop(j);
+        let raw=fs::read_to_string(t.path()).unwrap().replace("\"money\":100","\"money\":101");fs::write(t.path(),raw).unwrap();
+        assert!(matches!(Journal::open(&t.path(),Mode::Synthetic,"test",a),Err(Error::Corrupt)));
+    }
+    #[test]fn clean_record_truncation_detected_with_latest_anchor(){
+        let t=Temp::new();let mut j=create(&t);let len=fs::metadata(t.path()).unwrap().len();let a=append(&mut j,"r",r("o","t","v1"));drop(j);
+        OpenOptions::new().write(true).open(t.path()).unwrap().set_len(len).unwrap();
+        assert!(matches!(Journal::open(&t.path(),Mode::Synthetic,"test",a),Err(Error::Anchor)));
+    }
+    #[test]fn older_anchor_can_verify_valid_suffix(){
+        let t=Temp::new();let mut j=create(&t);let a=j.receipt();append(&mut j,"r",r("o","t","v1"));let b=append(&mut j,"s",start("o","v1"));drop(j);
+        let j=open(&t,a);assert_eq!(j.receipt(),b);assert_eq!(j.entry("o").unwrap().state,State::Started);
+    }
+    #[test]fn lock_blocks_second_writer(){
+        let t=Temp::new();let j=create(&t);let a=j.receipt();
+        assert!(matches!(Journal::open(&t.path(),Mode::Synthetic,"test",a),Err(Error::Locked)));
+        drop(j);assert!(open(&t,a).recovery_required());
+    }
+    #[test]fn insufficient_money_or_minutes_is_atomic(){
+        let t=Temp::new();let mut j=Journal::create(&t.path(),Mode::Synthetic,"test",200,15).unwrap();
+        append(&mut j,"r",r("o","t","v1"));let b=j.balance().unwrap();let a=j.receipt();
+        assert_eq!(j.append("r2",r("o2","t2","v1")),Err(Error::Budget));assert_eq!(j.balance().unwrap(),b);assert_eq!(j.receipt(),a);
+    }
+    #[test]fn simulated_write_failure_poisoned(){
+        let t=Temp::new();let mut j=create(&t);j.file=OpenOptions::new().write(true).open("/dev/full").unwrap();
+        assert_eq!(j.append("r",r("o","t","v1")),Err(Error::Io));
+        assert_eq!(j.balance(),Err(Error::Poisoned));assert_eq!(j.append("r2",r("o2","t2","v1")),Err(Error::Poisoned));
+    }
+    #[test]fn real_mode_closed_and_create_not_overwrite(){
+        let t=Temp::new();assert!(matches!(Journal::create(&t.path(),Mode::Real,"test",300,30),Err(Error::RealDisabled)));
+        let j=create(&t);let a=j.receipt();drop(j);
+        assert!(matches!(Journal::create(&t.path(),Mode::Synthetic,"test",0,0),Err(Error::Io)));
+        assert!(matches!(Journal::open(&t.path(),Mode::Real,"test",a),Err(Error::RealDisabled)));
+    }
+    // Invoked in a separate process by the next test. Normal workspace run is a no-op.
+    #[test]fn abrupt_child(){
+        let Ok(path)=std::env::var("LRE_SYNTHETIC_CRASH_CHILD")else{return;};
+        let path=PathBuf::from(path);
+        let a=Receipt{sequence:0,checksum:std::env::var("LRE_SYNTHETIC_CRASH_ANCHOR").unwrap().parse().unwrap()};
+        let mut j=Journal::open(&path,Mode::Synthetic,"test",a).unwrap();
+        append(&mut j,"boot-recover",Command::Recover);
+        append(&mut j,"r",r("o","t","v1"));append(&mut j,"s",start("o","v1"));
+        std::process::exit(73);
+    }
+    #[test]fn abrupt_process_exit_preserves_started_obligation(){
+        let t=Temp::new();let j=create(&t);let a=j.receipt();drop(j);
+        let status=std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact","recovery::tests::abrupt_child","--nocapture"])
+            .env("LRE_SYNTHETIC_CRASH_CHILD",t.path()).env("LRE_SYNTHETIC_CRASH_ANCHOR",a.checksum.to_string()).status().unwrap();
+        assert_eq!(status.code(),Some(73));
+        let mut j=open(&t,a);assert_eq!(j.entry("o").unwrap().state,State::Started);
+        append(&mut j,"restart-recover",Command::Recover);
+        assert_eq!(j.entry("o").unwrap().state,State::Uncertain);assert_eq!(j.balance().unwrap().uncertain_money,100);
+    }
+    #[test]fn dispatch_reservation_projection_reconciles(){
+        use crate::{capability::tests::{dossier,spec},dispatch::{Pool,Task},routing::{Request,TaskClass,Gate,EvidenceKind,Permission,Locality}};
+        let t=Temp::new();let mut j=create(&t);let(mut p,a)=Pool::new(Mode::Synthetic,1,300,30).unwrap();
+        p.register(&a.registrar,dossier("a",100,10),5).unwrap();let sp=spec("a",100,10);
+        p.submit(&a.worker,Task{id:"t".into(),material_revision:"v1".into(),request:Request{mode:Mode::Synthetic,class:TaskClass::DirectExtraction,
+            classification_confirmed:Gate::Confirmed,minimized:Gate::Confirmed,remote_processing:Gate::Denied,review_available:Gate::Confirmed,
+            benchmark_revision:"bench".into(),price_revision:"price".into(),evidence:EvidenceKind::SyntheticAssumption,remaining_micro_usd:300,
+            permissions:vec![Permission{descriptor:sp.descriptor,config_revision:"cfg".into(),locality:Locality::Local,processing:Gate::Confirmed}]}}).unwrap();
+        let x=p.propose(&a.allocator,"t").unwrap();let o=p.reserve(&a.worker,"o",x).unwrap();
+        append(&mut j,"r",Command::Reserve{reservation:Reservation::from_order(&o,"auth-v1").unwrap()});
+        let pb=p.balance(&a.finance).unwrap();let jb=j.balance().unwrap();
+        assert_eq!((pb.free_micro_usd,pb.reserved_micro_usd,pb.free_minutes,pb.reserved_minutes),(jb.available_money,jb.reserved_money,jb.available_minutes,jb.reserved_minutes));
+        append(&mut j,"s",start("o","v1"));p.start(&a.allocator,"o").unwrap();
+        assert_eq!(p.finish(&a.allocator,"o"),Ok(DispatchState::CompletedCandidate));
+        append(&mut j,"done",Command::Complete{order_id:"o".into()});
+        assert_eq!(p.balance(&a.finance).unwrap().consumed_micro_usd,j.balance().unwrap().consumed_money);
     }
 }
