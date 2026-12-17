@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node --version
-      - run: node --test docs/public-preview/calculator.test.mjs docs/public-preview/expose-view.test.mjs docs/public-preview/expose-dialogue.test.mjs
+      - run: node --test docs/public-preview/calculator.test.mjs docs/public-preview/expose-view.test.mjs docs/public-preview/expose-dialogue.test.mjs docs/public-preview/worker-journey-view.test.mjs
 
   wasm-preview:
     runs-on: ubuntu-24.04
