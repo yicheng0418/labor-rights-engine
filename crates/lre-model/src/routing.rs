@@ -13,6 +13,8 @@ pub enum Gate { Confirmed, Unknown, Denied }
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum EvidenceKind { SyntheticAssumption, PublicReplay, IndependentHoldout }
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum Locality { Local, Remote, Unknown }
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub struct Results {
     pub cases:u32,pub exact:u32,pub red_cases:u32,pub red_exact:u32,
     pub critical_errors:u32,pub unresolved_adjudications:u32,
@@ -28,7 +30,7 @@ impl Results {
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Profile {
     pub descriptor:AdapterDescriptor,
-    pub class:TaskClass,
+    pub class:TaskClass,pub locality:Locality,
     pub instruction_version:String,pub benchmark_revision:String,pub config_revision:String,
     pub evidence:EvidenceKind,pub results:Results,
     /// Full assumed cost per attempt, including reserved human review; NOT a quote.
@@ -37,14 +39,14 @@ pub struct Profile {
 }
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Permission {
-    pub adapter_id:String,pub config_revision:String,pub processing:Gate,
+    pub descriptor:AdapterDescriptor,pub config_revision:String,pub locality:Locality,pub processing:Gate,
 }
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Request {
     pub mode:Mode,pub class:TaskClass,
     pub classification_confirmed:Gate,pub minimized:Gate,
     pub remote_processing:Gate,pub review_available:Gate,
-    pub benchmark_revision:String,pub price_revision:String,
+    pub benchmark_revision:String,pub price_revision:String,pub evidence:EvidenceKind,
     pub remaining_micro_usd:u64,pub permissions:Vec<Permission>,
 }
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
@@ -64,13 +66,13 @@ pub fn thresholds(class:TaskClass)->Option<Thresholds>{
 pub enum Hold { RealDisabled, ClassificationUnknown, MinimizationUnconfirmed, ReviewUnavailable,
     NoEligibleAdapter }
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
-pub enum Exclusion { WrongTask, VersionMismatch, ReplayNotEvidence, InsufficientEvidence,
-    CriticalOrUnresolved, AccuracyBelowThreshold, PermissionMissing, RemoteDenied, UnknownCost, Budget }
+pub enum Exclusion { WrongTask, VersionMismatch, ReplayNotEvidence, EvidenceKindMismatch, InsufficientEvidence,
+    CriticalOrUnresolved, AccuracyBelowThreshold, PermissionMissing, LocalityUnknown, RemoteDenied, UnknownCost, Budget }
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Rejected{pub adapter_id:String,pub reasons:Vec<Exclusion>}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Candidate{
-    pub adapter_id:String,pub config_revision:String,pub tier:ModelTier,
+    pub adapter_id:String,pub config_revision:String,pub tier:ModelTier,pub locality:Locality,
     pub attempt_micro_usd:u64,
     /// ceil(attempt_cost / exact-pass fraction), a synthetic planning proxy.
     pub estimated_per_exact_micro_usd:u64,
@@ -99,12 +101,12 @@ pub fn propose(r:&Request,profiles:&[Profile])->Result<Plan,Error>{
     };
     if r.minimized!=Gate::Confirmed{return Ok(simple(Route::Held(Hold::MinimizationUnconfirmed)));}
     if r.review_available!=Gate::Confirmed{return Ok(simple(Route::Held(Hold::ReviewUnavailable)));}
-    if !crate::valid_label(&r.benchmark_revision)||!crate::valid_label(&r.price_revision){return Err(Error::InvalidRequest);}
+    if r.evidence==EvidenceKind::PublicReplay||!crate::valid_label(&r.benchmark_revision)||!crate::valid_label(&r.price_revision){return Err(Error::InvalidRequest);}
     if profiles.len()>256||r.permissions.len()>256{return Err(Error::Limit);}
     let mut ids=BTreeSet::new();
     for p in &r.permissions{
-        if !crate::valid_label(&p.adapter_id)||!crate::valid_label(&p.config_revision){return Err(Error::InvalidRequest);}
-        if !ids.insert(p.adapter_id.as_str()){return Err(Error::DuplicatePermission);}
+        if !p.descriptor.valid()||!crate::valid_label(&p.config_revision){return Err(Error::InvalidRequest);}
+        if !ids.insert(p.descriptor.adapter_id.as_str()){return Err(Error::DuplicatePermission);}
     }
     let mut ids=BTreeSet::new();
     let mut eligible=Vec::new();let mut rejected=Vec::new();
@@ -117,12 +119,14 @@ pub fn propose(r:&Request,profiles:&[Profile])->Result<Plan,Error>{
         if p.class!=r.class{why.push(Exclusion::WrongTask);}
         if p.instruction_version!=SYSTEM_INSTRUCTION_VERSION||p.benchmark_revision!=r.benchmark_revision||p.price_revision!=r.price_revision{why.push(Exclusion::VersionMismatch);}
         if p.evidence==EvidenceKind::PublicReplay{why.push(Exclusion::ReplayNotEvidence);}
+        if p.evidence!=r.evidence{why.push(Exclusion::EvidenceKindMismatch);}
         let s=p.results;
         if s.cases<t.min_cases||s.red_cases<t.min_red_cases{why.push(Exclusion::InsufficientEvidence);}
         if s.critical_errors>0||s.unresolved_adjudications>0{why.push(Exclusion::CriticalOrUnresolved);}
         if !meets(s.exact,s.cases,t.min_exact_bps)||!meets(s.red_exact,s.red_cases,t.min_red_exact_bps){why.push(Exclusion::AccuracyBelowThreshold);}
-        if !r.permissions.iter().any(|a|a.adapter_id==p.descriptor.adapter_id&&a.config_revision==p.config_revision&&a.processing==Gate::Confirmed){why.push(Exclusion::PermissionMissing);}
-        if p.descriptor.tier!=ModelTier::LocalSmall&&r.remote_processing!=Gate::Confirmed{why.push(Exclusion::RemoteDenied);}
+        if !r.permissions.iter().any(|a|a.descriptor==p.descriptor&&a.config_revision==p.config_revision&&a.locality==p.locality&&a.processing==Gate::Confirmed){why.push(Exclusion::PermissionMissing);}
+        if p.locality==Locality::Unknown{why.push(Exclusion::LocalityUnknown);}
+        if p.locality==Locality::Remote&&r.remote_processing!=Gate::Confirmed{why.push(Exclusion::RemoteDenied);}
         match p.attempt_micro_usd{
             None=>why.push(Exclusion::UnknownCost),
             Some(c) if c>r.remaining_micro_usd=>why.push(Exclusion::Budget),
@@ -131,7 +135,7 @@ pub fn propose(r:&Request,profiles:&[Profile])->Result<Plan,Error>{
         if why.is_empty(){
             let cost=p.attempt_micro_usd.ok_or(Error::InvalidProfile)?;
             eligible.push(Candidate{adapter_id:p.descriptor.adapter_id.clone(),config_revision:p.config_revision.clone(),
-                tier:p.descriptor.tier,attempt_micro_usd:cost,estimated_per_exact_micro_usd:estimate(cost,s).ok_or(Error::Overflow)?,
+                tier:p.descriptor.tier,locality:p.locality,attempt_micro_usd:cost,estimated_per_exact_micro_usd:estimate(cost,s).ok_or(Error::Overflow)?,
                 human_review_required:true});
         }else{rejected.push(Rejected{adapter_id:p.descriptor.adapter_id.clone(),reasons:why});}
     }
@@ -145,15 +149,16 @@ mod tests{
     use super::*;
     fn p(id:&str,tier:ModelTier,cost:u64)->Profile{
         Profile{descriptor:AdapterDescriptor{adapter_id:id.into(),provider_id:"fiction".into(),model_id:id.into(),tier},
-            class:TaskClass::DirectExtraction,instruction_version:"1".into(),benchmark_revision:"bench".into(),config_revision:"cfg".into(),
+            class:TaskClass::DirectExtraction,locality:if tier==ModelTier::LocalSmall{Locality::Local}else{Locality::Remote},instruction_version:"1".into(),benchmark_revision:"bench".into(),config_revision:"cfg".into(),
             evidence:EvidenceKind::SyntheticAssumption,results:Results{cases:120,exact:118,red_cases:30,red_exact:30,critical_errors:0,unresolved_adjudications:0},
             attempt_micro_usd:Some(cost),price_revision:"price".into()}
     }
     fn r()->Request{Request{mode:Mode::Synthetic,class:TaskClass::DirectExtraction,classification_confirmed:Gate::Confirmed,minimized:Gate::Confirmed,
-        remote_processing:Gate::Confirmed,review_available:Gate::Confirmed,benchmark_revision:"bench".into(),price_revision:"price".into(),remaining_micro_usd:1000,
-        permissions:["a","b","c"].iter().map(|id|Permission{adapter_id:(*id).into(),config_revision:"cfg".into(),processing:Gate::Confirmed}).collect()}}
-    fn chosen(r:&Request,p:&[Profile])->Candidate{match propose(r,p).unwrap().route{Route::Proposed(c)=>c,x=>panic!("{x:?}")}}
-    fn held(r:&Request,p:&[Profile],h:Hold){assert_eq!(propose(r,p).unwrap().route,Route::Held(h));}
+        remote_processing:Gate::Confirmed,review_available:Gate::Confirmed,benchmark_revision:"bench".into(),price_revision:"price".into(),evidence:EvidenceKind::SyntheticAssumption,remaining_micro_usd:1000,
+        permissions:vec![]}}
+    fn allowed(r:&Request,ps:&[Profile])->Request{let mut r=r.clone();r.permissions=ps.iter().map(|p|Permission{descriptor:p.descriptor.clone(),config_revision:"cfg".into(),locality:p.locality,processing:Gate::Confirmed}).collect();r}
+    fn chosen(r:&Request,p:&[Profile])->Candidate{match propose(&allowed(r,p),p).unwrap().route{Route::Proposed(c)=>c,x=>panic!("{x:?}")}}
+    fn held(r:&Request,p:&[Profile],h:Hold){assert_eq!(propose(&allowed(r,p),p).unwrap().route,Route::Held(h));}
     #[test]fn cheap_qualified_wins(){let a=p("a",ModelTier::LocalSmall,100);let b=p("b",ModelTier::HostedLarge,500);let c=chosen(&r(),&[b,a]);assert_eq!(c.adapter_id,"a");assert!(c.human_review_required);}
     #[test]fn model_tier_is_not_capability(){let a=p("a",ModelTier::HostedLarge,100);let b=p("b",ModelTier::LocalSmall,200);assert_eq!(chosen(&r(),&[a,b]).adapter_id,"a");}
     #[test]fn wrong_task_not_transferable(){let mut a=p("a",ModelTier::HostedLarge,100);a.class=TaskClass::AmbiguousNarrative;held(&r(),&[a],Hold::NoEligibleAdapter);}
@@ -177,7 +182,12 @@ mod tests{
     #[test]fn stable_ties(){let a=p("a",ModelTier::LocalSmall,100);let b=p("b",ModelTier::HostedLarge,100);assert_eq!(chosen(&r(),&[b,a]).adapter_id,"a");}
     #[test]fn cost_per_pass_not_raw_cost(){let mut a=p("a",ModelTier::LocalSmall,100);a.results.exact=114;let mut b=p("b",ModelTier::HostedLarge,103);b.results.exact=120;assert_eq!(chosen(&r(),&[a,b]).adapter_id,"b");}
     #[test]fn impossible_counts_rejected(){let mut a=p("a",ModelTier::LocalSmall,1);a.results.red_exact=31;assert_eq!(propose(&r(),&[a]),Err(Error::InvalidProfile));}
-    #[test]fn duplicate_permission_rejected(){let mut r=r();r.permissions.push(r.permissions[0].clone());assert_eq!(propose(&r,&[]),Err(Error::DuplicatePermission));}
+    #[test]fn duplicate_permission_rejected(){let mut r=allowed(&r(),&[p("a",ModelTier::LocalSmall,100)]);r.permissions.push(r.permissions[0].clone());assert_eq!(propose(&r,&[]),Err(Error::DuplicatePermission));}
     #[test]fn duplicate_profile_rejected(){let a=p("a",ModelTier::LocalSmall,1);assert_eq!(propose(&r(),&[a.clone(),a]),Err(Error::DuplicateProfile));}
+    #[test]fn remote_local_small_label_does_not_bypass_permission(){let mut r=r();r.remote_processing=Gate::Denied;let mut a=p("a",ModelTier::LocalSmall,1);a.locality=Locality::Remote;held(&r,&[a],Hold::NoEligibleAdapter);}
+    #[test]fn unknown_locality_blocks(){let mut a=p("a",ModelTier::LocalSmall,1);a.locality=Locality::Unknown;held(&r(),&[a],Hold::NoEligibleAdapter);}
+    #[test]fn absent_permission_blocks(){let a=p("a",ModelTier::LocalSmall,1);assert_eq!(propose(&r(),&[a]).unwrap().route,Route::Held(Hold::NoEligibleAdapter));}
+    #[test]fn changed_model_not_authorized(){let mut a=p("a",ModelTier::LocalSmall,1);let r=allowed(&r(),&[a.clone()]);a.descriptor.model_id="changed".into();assert_eq!(propose(&r,&[a]).unwrap().route,Route::Held(Hold::NoEligibleAdapter));}
+    #[test]fn assumptions_and_holdout_not_mixed(){let mut a=p("a",ModelTier::LocalSmall,1);a.evidence=EvidenceKind::IndependentHoldout;held(&r(),&[a],Hold::NoEligibleAdapter);}
     #[test]fn stale_price_rejected(){let mut a=p("a",ModelTier::LocalSmall,1);a.price_revision="old".into();held(&r(),&[a],Hold::NoEligibleAdapter);}
 }
