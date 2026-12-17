@@ -147,3 +147,122 @@ impl Session{
         self.commit(command_id,Command::ReconcileConsumed{order_id:order_id.into(),reviewer_a:"review-a".into(),reviewer_b:"review-b".into(),evidence_ref:evidence_ref.into()})?;Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use crate::{capability::tests::{dossier,spec},routing::{TaskClass,Permission,Locality}};
+    use std::{fs,path::PathBuf,sync::atomic::{AtomicU64,Ordering}};
+    static NEXT:AtomicU64=AtomicU64::new(0);
+    struct Temp(PathBuf);
+    impl Temp{
+        fn new()->Self{loop{
+            let p=std::env::temp_dir().join(format!("lre-controlled-{}-{}",std::process::id(),NEXT.fetch_add(1,Ordering::Relaxed)));
+            match fs::create_dir(&p){Ok(())=>return Self(p),Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,Err(e)=>panic!("{e}")}
+        }}
+        fn path(&self)->PathBuf{self.0.join("journal.jsonl")}
+    }
+    impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
+    fn grant(id:&str)->Grant{
+        let p=spec("a",100,10);
+        Grant{task_id:id.into(),material_revision:"v1".into(),authorization_revision:"auth-v1".into(),
+            segments:vec![SourceSegment{id:"s1".into(),text:"我昨天交了八十元。".into()}],
+            request:Request{mode:Mode::Synthetic,class:TaskClass::DirectExtraction,classification_confirmed:Gate::Confirmed,minimized:Gate::Confirmed,
+                remote_processing:Gate::Denied,review_available:Gate::Confirmed,benchmark_revision:"bench".into(),price_revision:"price".into(),
+                evidence:EvidenceKind::SyntheticAssumption,remaining_micro_usd:1000,
+                permissions:vec![Permission{descriptor:p.descriptor,config_revision:"cfg".into(),locality:Locality::Local,processing:Gate::Confirmed}]}}
+    }
+    fn reply(id:&str,quote:&str)->Result<RawAdapterReply,AdapterError>{
+        Ok(RawAdapterReply{output:serde_json::json!({"schema_version":"1","task_id":id,"facts":[{"field":"recruitment_fee_paid","value_text":"八十元","polarity":"affirmed","attribution":"first_person","temporal":"past","evidence":[{"segment_id":"s1","quote":quote}]}],"abstentions":[],"open_questions":[]}).to_string().into_bytes(),provider_latency_ms:None,usage:None})
+    }
+    fn setup(t:&Temp,m:u64,mins:u32)->(Session,Roles){
+        let(mut s,a)=Session::create(&t.path(),Mode::Synthetic,"journal",m,mins,1).unwrap();
+        s.register(&a.registrar,dossier("a",100,10),5).unwrap();s.grant(&a.worker,grant("t")).unwrap();(s,a)
+    }
+    fn run(s:&mut Session,a:&Roles)->Ticket{
+        s.reserve(&a.worker,"reserve","o","t").unwrap();s.execute(&a.allocator,"o","start","end",reply("t","我昨天交了八十元")).unwrap()
+    }
+    #[test]fn only_durable_budget_and_two_reviews(){
+        let t=Temp::new();let(mut s,a)=setup(&t,100,10);let mut x=run(&mut s,&a);
+        assert_eq!(s.entry(&a.finance,"o").unwrap().state,State::CompletedMetadata);
+        assert_eq!(s.balance(&a.finance).unwrap().consumed_money,100);
+        assert_eq!(s.read(&a.worker,&x),Err(Error::ReviewRequired));
+        assert_eq!(s.review_input(&a.review_a,&x).unwrap().facts.len(),1);
+        s.review(&a.review_a,&mut x,true).unwrap();
+        assert_eq!(s.review(&a.review_a,&mut x,true),Err(Error::Duplicate));
+        assert_eq!(s.read(&a.worker,&x),Err(Error::ReviewRequired));
+        s.review(&a.review_b,&mut x,true).unwrap();assert_eq!(s.read(&a.worker,&x).unwrap().facts.len(),1);
+    }
+    #[test]fn review_veto_is_sticky(){
+        let t=Temp::new();let(mut s,a)=setup(&t,100,10);let mut x=run(&mut s,&a);
+        s.review(&a.review_a,&mut x,false).unwrap();s.review(&a.review_b,&mut x,true).unwrap();
+        assert_eq!(s.read(&a.worker,&x),Err(Error::ReviewRequired));
+        assert_eq!(s.review(&a.review_a,&mut x,true),Err(Error::Duplicate));
+    }
+    #[test]fn budget_exhaustion_prevents_second_reservation(){
+        let t=Temp::new();let(mut s,a)=setup(&t,150,20);s.grant(&a.worker,grant("t2")).unwrap();
+        s.reserve(&a.worker,"r","o","t").unwrap();let b=s.balance(&a.finance).unwrap();
+        assert_eq!(s.reserve(&a.worker,"r2","o2","t2"),Err(Error::NotEligible));assert_eq!(s.balance(&a.finance).unwrap(),b);
+    }
+    #[test]fn review_capacity_exhaustion_prevents_reservation(){
+        let t=Temp::new();let(mut s,a)=setup(&t,300,9);
+        assert_eq!(s.reserve(&a.worker,"r","o","t"),Err(Error::NotEligible));
+    }
+    #[test]fn withdrawal_invalidates_completed_ticket(){
+        let t=Temp::new();let(mut s,a)=setup(&t,100,10);let mut x=run(&mut s,&a);
+        s.review(&a.review_a,&mut x,true).unwrap();s.review(&a.review_b,&mut x,true).unwrap();
+        s.withdraw(&a.worker,"withdraw","t","v1").unwrap();
+        assert_eq!(s.read(&a.worker,&x),Err(Error::Stale));assert_eq!(s.grant(&a.worker,grant("t")),Err(Error::Invalid));
+    }
+    #[test]fn revocation_releases_unstarted_and_blocks_execution(){
+        let t=Temp::new();let(mut s,a)=setup(&t,100,10);s.reserve(&a.worker,"r","o","t").unwrap();
+        s.revoke(&a.registrar,"revoke","run-a").unwrap();
+        assert_eq!(s.balance(&a.finance).unwrap().available_money,100);
+        assert!(matches!(s.execute(&a.allocator,"o","s","e",reply("t","我昨天交了八十元")),Err(Error::Stale)));
+    }
+    #[test]fn expiry_blocks_start_and_ticket_read(){
+        let t=Temp::new();let(mut s,a)=setup(&t,200,20);let mut x=run(&mut s,&a);
+        s.review(&a.review_a,&mut x,true).unwrap();s.review(&a.review_b,&mut x,true).unwrap();
+        s.grant(&a.worker,grant("t2")).unwrap();s.reserve(&a.worker,"r2","o2","t2").unwrap();s.advance(&a.registrar,6).unwrap();
+        assert_eq!(s.read(&a.worker,&x),Err(Error::Stale));
+        assert!(matches!(s.execute(&a.allocator,"o2","s2","e2",reply("t2","我昨天交了八十元")),Err(Error::Stale)));
+    }
+    #[test]fn invalid_output_is_uncertain_not_candidate(){
+        let t=Temp::new();let(mut s,a)=setup(&t,100,10);s.reserve(&a.worker,"r","o","t").unwrap();
+        assert!(matches!(s.execute(&a.allocator,"o","s","e",reply("t","完全不同的原文")),Err(Error::Execution(ExecutionError::ContractRejected(_)))));
+        assert_eq!(s.entry(&a.finance,"o").unwrap().state,State::Uncertain);
+        assert_eq!(s.balance(&a.finance).unwrap().uncertain_money,100);
+        s.reconcile(&a.review_a,&a.review_b,"reconcile","o","audit-ref").unwrap();
+        assert_eq!(s.balance(&a.finance).unwrap().consumed_money,100);
+    }
+    #[test]fn unauthorized_or_foreign_role_cannot_execute(){
+        let t=Temp::new();let u=Temp::new();let(mut s,a)=setup(&t,100,10);let(_,b)=setup(&u,100,10);
+        s.reserve(&a.worker,"r","o","t").unwrap();
+        assert!(matches!(s.execute(&a.worker,"o","s","e",reply("t","我昨天交了八十元")),Err(Error::Forbidden)));
+        assert!(matches!(s.execute(&b.allocator,"o","s","e",reply("t","我昨天交了八十元")),Err(Error::Foreign)));
+        assert_eq!(s.entry(&a.finance,"o").unwrap().state,State::Reserved);
+    }
+    #[test]fn reopened_session_never_restores_grant_or_ticket(){
+        let t=Temp::new();let(mut s,a)=setup(&t,200,20);let mut x=run(&mut s,&a);
+        s.review(&a.review_a,&mut x,true).unwrap();s.review(&a.review_b,&mut x,true).unwrap();
+        s.grant(&a.worker,grant("t2")).unwrap();s.reserve(&a.worker,"r2","o2","t2").unwrap();
+        let anchor=s.receipt(&a.finance).unwrap();drop(s);
+        let(mut s,b)=Session::reopen(&t.path(),Mode::Synthetic,"journal",anchor,2,"recover").unwrap();
+        assert_eq!(s.balance(&b.finance).unwrap().available_money,100);
+        assert_eq!(s.read(&b.worker,&x),Err(Error::Foreign));
+        assert_eq!(s.reserve(&b.worker,"r3","o3","t2"),Err(Error::Missing));
+        s.grant(&b.worker,grant("t2")).unwrap();
+        assert_eq!(s.reserve(&b.worker,"r3","o3","t2"),Err(Error::NotEligible));
+    }
+    #[test]fn repeated_execution_never_starts_twice(){
+        let t=Temp::new();let(mut s,a)=setup(&t,100,10);let _=run(&mut s,&a);
+        assert!(matches!(s.execute(&a.allocator,"o","start","end",reply("t","我昨天交了八十元")),Err(Error::Stale)));
+        assert_eq!(s.balance(&a.finance).unwrap().consumed_money,100);
+    }
+    #[test]fn failed_protective_commit_halts_reads(){
+        let t=Temp::new();let(mut s,a)=setup(&t,100,10);let mut x=run(&mut s,&a);
+        s.review(&a.review_a,&mut x,true).unwrap();s.review(&a.review_b,&mut x,true).unwrap();
+        assert!(s.revoke(&a.registrar,"end","run-a").is_err());
+        assert_eq!(s.read(&a.worker,&x),Err(Error::Halted));
+    }
+}
