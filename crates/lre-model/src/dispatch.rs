@@ -77,7 +77,20 @@ impl Pool{
         // Every prior material revision is retired, even if no order used it.
         if self.revisions.contains(&(t.id.clone(),t.material_revision.clone())){return Err(Error::Invalid);}
         if self.revisions.len()>=1024{return Err(Error::Limit);}
-        self.bump()?;self.tasks.insert(t.id.clone(),t);Ok(())
+        self.bump()?;self.materials.remove(&t.id);self.revisions.insert((t.id.clone(),t.material_revision.clone()));self.tasks.insert(t.id.clone(),t);Ok(())
+    }
+    /// One immutable synthetic source snapshot per material revision; no real data.
+    pub fn attach_material(&mut self,a:&Access,task_id:&str,revision:&str,segments:Vec<SourceSegment>)->Result<(),Error>{
+        self.role(a,Role::Worker)?;
+        let t=self.tasks.get(task_id).ok_or(Error::Missing)?;
+        if t.material_revision!=revision{return Err(Error::Stale);}
+        if self.materials.contains_key(task_id)||self.orders.values().any(|o|o.task_id==task_id&&o.material_revision==revision){return Err(Error::Duplicate);}
+        validate_request_context(task_id,&segments).map_err(|_|Error::Invalid)?;
+        self.bump()?;self.materials.insert(task_id.into(),segments);Ok(())
+    }
+    fn blocked(&self,task:&Task)->bool{
+        self.orders.values().any(|o|o.task_id==task.id&&(matches!(o.state,State::Reserved|State::Started)||
+            (o.material_revision==task.material_revision&&o.state!=State::Cancelled)))
     }
     fn available(&self,id:&str)->bool{self.dossiers.get(id).is_some_and(|x|!x.revoked&&x.expires>=self.now)}
     fn select(&self,t:&Task)->Result<(String,Candidate,u32),Error>{
