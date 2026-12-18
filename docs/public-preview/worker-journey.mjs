@@ -3,7 +3,7 @@ const el=id=>document.getElementById(id);
 let engine=null,index=0;
 function clear(){
   el("result").hidden=true;
-  for(const id of ["stage-label","received","receipt-note","target","remaining","closure","action","fee","unreturned"])el(id).textContent="";
+  for(const id of ["stage-label","received","receipt-note","target","remaining","target-note","closure","action","fee","unreturned"])el(id).textContent="";
   el("details").open=false;
   el("next").textContent="";el("next").hidden=true;el("back").disabled=true;
 }
@@ -14,7 +14,7 @@ function show(i,focus=true){
     const s=stages[i];
     const v=viewFor(JSON.parse(engine.demo_worker_journey_json(JSON.stringify(requestFor(s)))),s);
     index=i;
-    for(const [id,key] of Object.entries({"stage-label":"label",received:"received","receipt-note":"note",target:"target",remaining:"remaining",closure:"closure",action:"action",fee:"fee",unreturned:"unreturned"}))el(id).textContent=v[key];
+    for(const [id,key] of Object.entries({"stage-label":"label",received:"received","receipt-note":"note",target:"target",remaining:"remaining","target-note":"targetNote",closure:"closure",action:"action",fee:"fee",unreturned:"unreturned"}))el(id).textContent=v[key];
     el("next").hidden=v.button===null;
     el("next").textContent=v.button??"";
     el("back").disabled=i===0;
