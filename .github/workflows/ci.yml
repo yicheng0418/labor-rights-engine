@@ -15,6 +15,7 @@ jobs:
       - run: cargo run -q -p lre-api --example shield_benchmark -- verify regression
       - run: python3 scripts/test-shield-benchmark.py
       - run: python3 scripts/test-expose-contract.py --candidate interfaces/examples/expose-narrative-reference-output-v1.jsonl
+      - run: python3 scripts/test-worker-usability-tasks.py
       - run: cargo run -q -p lre-model --example replay_benchmark
 
   static-preview:
