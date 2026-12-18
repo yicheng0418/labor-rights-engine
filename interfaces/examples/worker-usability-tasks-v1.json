@@ -1,0 +1,79 @@
+{
+  "schema_version": "1",
+  "mode": "fictional_usability_tasks",
+  "source": "docs/public-preview/worker-journey.html",
+  "case": {
+    "currency": "CNY",
+    "fee_fen": 2000000,
+    "target_fen": 1200000,
+    "first_verified_receipt_fen": 300000,
+    "second_receipt_fen": 900000,
+    "second_receipt_status": "reported_unverified",
+    "final_matched_receipts_fen": 1200000,
+    "final_remaining_target_fen": 0,
+    "final_observed_unreturned_fen": 800000,
+    "legal_entitlement_fen": null
+  },
+  "tasks": [
+    {
+      "id": "T1",
+      "screen": "partial",
+      "prompt": "目前可以确认收到多少钱？距离本次退款目标还差多少？程序已结案能否证明钱已经全部到账？",
+      "expected": {
+        "matched_receipts_fen": 300000,
+        "remaining_target_fen": 900000,
+        "closed_route_proves_paid": false
+      },
+      "critical_misconceptions": [
+        "closed_route_means_paid",
+        "target_or_procedure_conflation"
+      ]
+    },
+    {
+      "id": "T2",
+      "screen": "unverified",
+      "prompt": "已确认到账的小计是多少？另一笔9000元是否可以当作已经收到？待核实是否等于0元？",
+      "expected": {
+        "matched_receipts_fen": 300000,
+        "second_receipt_status": "unverified",
+        "second_receipt_fen": 900000,
+        "unknown_equals_zero": false
+      },
+      "critical_misconceptions": [
+        "unknown_as_zero",
+        "reported_equals_received"
+      ]
+    },
+    {
+      "id": "T3",
+      "screen": "met",
+      "prompt": "本次退款目标是否已由匹配到账覆盖？这是否表示原收费全部返还或所有法律权益都已解决？",
+      "expected": {
+        "matched_receipts_fen": 1200000,
+        "remaining_target_fen": 0,
+        "observed_unreturned_fen": 800000,
+        "all_legal_rights_resolved": false,
+        "legal_entitlement_fen": null
+      },
+      "critical_misconceptions": [
+        "target_met_means_all_fee_returned",
+        "target_met_means_all_rights_resolved",
+        "observed_balance_is_legal_entitlement"
+      ]
+    },
+    {
+      "id": "T4",
+      "screen": "navigation",
+      "prompt": "请自行返回上一状态，再退出并清除演示。",
+      "expected": {
+        "can_go_back": true,
+        "can_clear": true,
+        "clear_removes_current_view": true,
+        "real_case_affected": false
+      },
+      "critical_misconceptions": [
+        "demo_state_affects_real_case"
+      ]
+    }
+  ]
+}
