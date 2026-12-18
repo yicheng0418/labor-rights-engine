@@ -28,3 +28,10 @@
 
 ## AI模型适配边界（EXPOSE-006G）
 [LRE-Expose模型适配器协议](docs/expose/model-adapter-v0.1.zh-CN.md)及[Rust crate](crates/lre-model/src/lib.rs)已建立provider-neutral接口、宿主按adapter_id显式路由（多个模型可共享同一等级）、统一输出校验和本地合成回放。当前没有真实模型SDK、API密钥、网络调用或真实用户数据；不自动升级模型、不自动确认事实。真实模型适配、盲测、隐私安全审查和法律专业审核均未完成。
+
+
+## 劳动者优先交互预览（EXPOSE-007B）
+[三步退款导览](docs/public-preview/worker-journey.html)使用固定虚构材料，展示已核实到账、待核实转账、退款目标与实际未返还余额之间的区别。无需登录、填写或上传资料；本地Rust/WASM计算，不调用模型。仅研究预览，不是法律服务。详见[交互协议](docs/expose/worker-journey-ux-v0.1.zh-CN.md)。
+
+## 理解成本验证（EXPOSE-007C）
+[形成性研究方案](docs/expose/worker-usability-study-v0.1.zh-CN.md)与[虚构任务契约](interfaces/examples/worker-usability-tasks-v1.json)已提交；尚未招募、未进行真实用户测试，独立研究伦理、法律、隐私审查及预算仍未落实。
