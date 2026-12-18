@@ -110,3 +110,7 @@ crates/lre-core/src/expose.rs，仅Synthetic模式。一个虚构求职者的一
 
 ## 23. EXPOSE-007B 劳动者优先交互（2026-12-17）
 [交互验收协议](worker-journey-ux-v0.1.zh-CN.md)、[三步退款网页](../public-preview/worker-journey.html)、[固定案例API](../../crates/lre-api/src/worker_journey_fixture.rs)及WASM已提交。复用007A合成材料及审核路径，默认到账小计优先、一次一件事、未知保留、细节折叠、回退/清除、窄屏/键盘及失败降级；3项Rust新增、5项Node及3项Chromium新增测试、编译WASM三情景，CI另核。无真实个人资料/模型调用/正式服务或实际用户体验结论。后续优先以虚构材料评估普通用户理解成本及可用性，真实试点仍需独立审批。
+
+
+## 24. EXPOSE-007C 劳动者理解成本验证方案（2026-12-19）
+[形成性研究方案](worker-usability-study-v0.1.zh-CN.md)及[四项虚构任务契约](../../interfaces/examples/worker-usability-tasks-v1.json)已提交，包含到账小计、待核实、结案与到账、目标达到与全部权益解决的关键区分；评分按独立完成/中性提示/未完成，记录非身份化任务结果。Python契约校验接入CI。尚未完成独立研究伦理、法律、隐私审查及预算，未招募、未开展测试；不得将浏览器自动化验收当作真实用户可用性结果。下一步先取得审查、同意、补偿和退出安排，再考虑最多5人的形成性预试；不采集真实纠纷或个人材料。
