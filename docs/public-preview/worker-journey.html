@@ -18,12 +18,13 @@
 <div id="result" hidden>
 <p id="stage-label" class="stage"></p>
 <div class="hero"><p>已核实到账小计</p><p id="received" class="amount"></p><p id="receipt-note" class="small"></p></div>
-<dl class="amounts"><div><dt>本次累计退款目标</dt><dd id="target"></dd></div><div><dt>目标尚差多少</dt><dd id="remaining"></dd></div></dl>
+<dl class="amounts"><div><dt>本例已确认的退款目标</dt><dd id="target"></dd></div><div><dt>距离本例目标还差</dt><dd id="remaining"></dd></div></dl>
+<p id="target-note" class="small">本例目标来自已核对的处理记录，不是系统估算的法定应得金额。</p>
 <p id="closure"></p>
 <div class="next"><h3>接下来只做这一件事</h3><p id="action"></p></div>
 <details id="details"><summary>为什么还有其他金额？</summary>
-<dl class="amounts"><div><dt>原先交了多少钱</dt><dd id="fee"></dd></div><div><dt>原收费未返还余额</dt><dd id="unreturned"></dd></div></dl>
-<p>原收费未返还余额与本次退款目标差额不是同一口径，不能相加，也不能直接认定为依法应退金额。</p></details>
+<dl class="amounts"><div><dt>原先交了多少钱</dt><dd id="fee"></dd></div><div><dt>原收费中尚未对应到退款的部分（观察值）</dt><dd id="unreturned"></dd></div></dl>
+<p>这是原收费扣除已核实退款后的观察余额，不是系统判断你依法能拿回多少钱。它与退款目标尚差金额口径不同，不能相加。</p></details>
 <div class="actions"><button id="next" type="button"></button><button id="back" type="button" class="secondary">上一步</button></div>
 </div>
 <button id="reset" type="button" class="secondary" disabled>退出并清除演示</button>
