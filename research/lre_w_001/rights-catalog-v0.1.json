@@ -1,0 +1,351 @@
+{
+  "version": "0.1",
+  "as_of": "2026-12-24",
+  "scope": "CN mainland; Shanghai pilot",
+  "status": "research_only",
+  "real_service": false,
+  "sources": [
+    {
+      "id": "CN-W",
+      "title": "妇女权益保障法（2022修订）",
+      "effective_from": "2023-01-01",
+      "effective_through": null,
+      "url": "https://gzca.miit.gov.cn/zwgk/zcwj/zcfg/art/2022/art_47b4c78a8f52484587e1b198c52fa909.html",
+      "review_status": "source_checked_not_professionally_approved"
+    },
+    {
+      "id": "CN-P",
+      "title": "女职工劳动保护特别规定（国务院令619号）",
+      "effective_from": "2012-04-28",
+      "effective_through": null,
+      "url": "https://xzfg.moj.gov.cn/front/law/detail?LawID=343&Query=",
+      "review_status": "source_checked_not_professionally_approved"
+    },
+    {
+      "id": "CN-L",
+      "title": "劳动合同法（2012修正）",
+      "effective_from": "2013-07-01",
+      "effective_through": null,
+      "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_0abfdd261c03417b949df19d869add8d.html",
+      "review_status": "source_checked_not_professionally_approved"
+    },
+    {
+      "id": "CN-E",
+      "title": "就业促进法（2015修正）",
+      "effective_from": "2015-04-24",
+      "effective_through": null,
+      "url": "https://fgw.sh.gov.cn/ys-laogong-1.4.2.1/20240124/9bd57c8401ed4c8bb3c92a4586985e58.html",
+      "review_status": "source_checked_not_professionally_approved"
+    },
+    {
+      "id": "CN-A",
+      "title": "劳动争议调解仲裁法",
+      "effective_from": "2008-05-01",
+      "effective_through": null,
+      "url": "https://xxgk.yczf.gov.cn/xzf/ycxfj/fdzdgknr/fgwj_42013/202112/t20211215_1512128.shtml",
+      "review_status": "source_checked_not_professionally_approved"
+    },
+    {
+      "id": "CN-D",
+      "title": "个人信息保护法",
+      "effective_from": "2021-11-01",
+      "effective_through": null,
+      "url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm",
+      "review_status": "source_checked_not_professionally_approved"
+    },
+    {
+      "id": "SH-W",
+      "title": "上海市妇女权益保障条例",
+      "effective_from": "2023-01-01",
+      "effective_through": null,
+      "url": "https://ghzyj.sh.gov.cn/nw2313/20231213/c87eb35fee804625a94cf17d69ace1f4.html",
+      "review_status": "source_checked_not_professionally_approved"
+    },
+    {
+      "id": "SH-F",
+      "title": "上海市人口与计划生育条例（2021修正）",
+      "effective_from": "2021-11-25",
+      "effective_through": null,
+      "url": "https://fgw.sh.gov.cn/zlzt-rkzc/20230621/243a85a8a25a4872aa119ae0cbc7ae74.html",
+      "review_status": "source_checked_not_professionally_approved"
+    },
+    {
+      "id": "SH-M",
+      "title": "关于进一步完善生育保险有关政策的通知（沪医保规〔2026〕5号）",
+      "effective_from": "2026-07-01",
+      "effective_through": "2027-06-30",
+      "url": "https://www.shanghai.gov.cn/202623bmgfxwj/20261208/55dfcded4f9e4c78821ca3f9a1fa62da.html",
+      "review_status": "source_checked_not_professionally_approved"
+    }
+  ],
+  "rights": [
+    {
+      "id": "W01",
+      "title": "求职平等",
+      "stage": "recruitment",
+      "mode": "evidence",
+      "law_refs": [
+        "CN-W:43,49",
+        "CN-E:27,62"
+      ],
+      "required_facts": [
+        "job_requirement",
+        "recruitment_communication",
+        "exception_basis"
+      ],
+      "boundary": "未录用或未回复本身不足以认定歧视；无劳动关系仍可有平等就业权救济。",
+      "enabled": false
+    },
+    {
+      "id": "W02",
+      "title": "合同特殊保护",
+      "stage": "contract",
+      "mode": "evidence",
+      "law_refs": [
+        "CN-W:44"
+      ],
+      "required_facts": [
+        "contract_terms",
+        "employment_relation"
+      ],
+      "boundary": "不因缺少合同文本否定劳动关系；条款效力须审核。",
+      "enabled": false
+    },
+    {
+      "id": "W03",
+      "title": "同工同酬与福利",
+      "stage": "employment",
+      "mode": "evidence",
+      "law_refs": [
+        "CN-W:45"
+      ],
+      "required_facts": [
+        "pay_components",
+        "job_duties",
+        "hours",
+        "grade",
+        "performance",
+        "comparison_authorization"
+      ],
+      "boundary": "可比性及正当差异因素待核；历史收入不等于法定应付。",
+      "enabled": false
+    },
+    {
+      "id": "W04",
+      "title": "培训晋升平等",
+      "stage": "employment",
+      "mode": "evidence",
+      "law_refs": [
+        "CN-W:46,48"
+      ],
+      "required_facts": [
+        "eligibility",
+        "selection_criteria",
+        "decision",
+        "comparable_conditions"
+      ],
+      "boundary": "机会损失不直接转为工资债权。",
+      "enabled": false
+    },
+    {
+      "id": "W05",
+      "title": "性骚扰防治及救济",
+      "stage": "any",
+      "mode": "safety_referral",
+      "law_refs": [
+        "CN-W:23,25"
+      ],
+      "required_facts": [
+        "user_chosen_minimal_event",
+        "safe_contact_preference"
+      ],
+      "boundary": "无需金额或录音才提供安全指引；不自动联系单位、不要求接触侵害者。",
+      "enabled": false
+    },
+    {
+      "id": "W06",
+      "title": "孕期工作与产检",
+      "stage": "optional_protection",
+      "mode": "evidence",
+      "law_refs": [
+        "CN-P:5,6"
+      ],
+      "required_facts": [
+        "user_selected_scope",
+        "work_schedule",
+        "applicable_protection_conditions"
+      ],
+      "boundary": "不得自动推断怀孕，不以未披露为否定；医疗原件非默认输入。",
+      "enabled": false
+    },
+    {
+      "id": "W07",
+      "title": "产假与生育假天数",
+      "stage": "optional_protection",
+      "mode": "conditional_calculation",
+      "law_refs": [
+        "CN-P:7",
+        "SH-F:31"
+      ],
+      "required_facts": [
+        "jurisdiction",
+        "event_date",
+        "leave_type",
+        "applicability",
+        "verified_day_factors"
+      ],
+      "boundary": "98天含产前15天；符合条件的上海生育假另60天；不统一默认158天。",
+      "enabled": false
+    },
+    {
+      "id": "W08",
+      "title": "生育津贴与企业支付",
+      "stage": "optional_protection",
+      "mode": "conditional_calculation",
+      "law_refs": [
+        "CN-P:8",
+        "SH-M:1,2,3,4,6"
+      ],
+      "required_facts": [
+        "jurisdiction",
+        "event_date",
+        "employment_insurance_status",
+        "contribution_history",
+        "allowance_standard",
+        "preleave_wage_standard",
+        "eligible_days",
+        "payment_allocations"
+      ],
+      "boundary": "基金、单位垫付、报销单位、上限外支付、工资补差区分；叠加关系及历史版本未核清则弃权。",
+      "enabled": false
+    },
+    {
+      "id": "W09",
+      "title": "产前假和哺乳假待遇",
+      "stage": "optional_protection",
+      "mode": "conditional_calculation",
+      "law_refs": [
+        "SH-W:45"
+      ],
+      "required_facts": [
+        "jurisdiction",
+        "leave_type",
+        "leave_eligibility",
+        "original_wage",
+        "applicable_minimum_wage",
+        "pay_period"
+      ],
+      "boundary": "仅对依法享受的对应假期适用80%及最低工资约束，非一般孕期工资折扣。",
+      "enabled": false
+    },
+    {
+      "id": "W10",
+      "title": "哺乳时间及工作安排",
+      "stage": "optional_protection",
+      "mode": "evidence",
+      "law_refs": [
+        "CN-P:9"
+      ],
+      "required_facts": [
+        "user_selected_scope",
+        "applicable_protection_conditions",
+        "work_schedule"
+      ],
+      "boundary": "哺乳时间与哺乳假分开；不自动换算赔偿。",
+      "enabled": false
+    },
+    {
+      "id": "W11",
+      "title": "复工、调岗与降薪",
+      "stage": "return_or_employment",
+      "mode": "evidence",
+      "law_refs": [
+        "CN-W:48",
+        "CN-P:5",
+        "SH-W:45"
+      ],
+      "required_facts": [
+        "employment_event_dates",
+        "pay_components",
+        "role_changes",
+        "criteria_changes",
+        "employer_explanation"
+      ],
+      "boundary": "时间关联不等于因果；不能以岗位不变排除绩效歧视。",
+      "enabled": false
+    },
+    {
+      "id": "W12",
+      "title": "合同续延与解除",
+      "stage": "exit_or_employment",
+      "mode": "professional_review",
+      "law_refs": [
+        "CN-W:48",
+        "CN-L:39,40,41,42,45"
+      ],
+      "required_facts": [
+        "contract_end",
+        "termination_ground",
+        "notice",
+        "applicable_protection_period",
+        "disputed_facts"
+      ],
+      "boundary": "42条限制40、41条解除；非任何解除绝对禁止；服务协议与劳动合同分别判断。",
+      "enabled": false
+    },
+    {
+      "id": "W13",
+      "title": "证据控制与救济",
+      "stage": "any",
+      "mode": "professional_review",
+      "law_refs": [
+        "CN-A:6,27,39",
+        "CN-E:62",
+        "CN-W:49"
+      ],
+      "required_facts": [
+        "claim_type",
+        "relation_type",
+        "event_dates",
+        "document_deadlines",
+        "evidence_controller"
+      ],
+      "boundary": "不把全部纠纷导向劳动仲裁；时效及紧急性优先，证据不足也提供转介。",
+      "enabled": false
+    },
+    {
+      "id": "W14",
+      "title": "敏感信息及用途隔离",
+      "stage": "any",
+      "mode": "safety_referral",
+      "law_refs": [
+        "CN-D:28,29,30",
+        "CN-W:32,43"
+      ],
+      "required_facts": [
+        "user_selected_purpose",
+        "minimal_required_fields"
+      ],
+      "boundary": "不推断生育计划，不作招聘评分、雇主画像或员工监控；普通核算无需婚育数据。",
+      "enabled": false
+    },
+    {
+      "id": "W15",
+      "title": "参保与生育期间缴费",
+      "stage": "optional_protection",
+      "mode": "evidence",
+      "law_refs": [
+        "SH-W:47",
+        "SH-M:6"
+      ],
+      "required_facts": [
+        "insurance_months",
+        "employment_status",
+        "allowance_period",
+        "contribution_base_records"
+      ],
+      "boundary": "领取生育津贴期间仍应按规定缴费；下一年度基数剔除对应津贴及期限；不从银行流水直接推定少缴。",
+      "enabled": false
+    }
+  ]
+}
