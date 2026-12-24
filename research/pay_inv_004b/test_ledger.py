@@ -15,6 +15,9 @@ class Tests(unittest.TestCase):
     def test_unapproved(self): self.assertEqual(self.calc((self.f,self.s),(replace(self.l,reviewed=False),))[self.b]['range'],(0,None))
     def test_conflict_isolated(self):
         r=self.calc((self.f,self.s,Fact('gross',self.b,900000,900000),Fact('tax',self.c,990000,990000)),(self.l,));self.assertEqual(r[self.a]['state'],'conflict');self.assertEqual(r[self.c]['range'],(990000,990000))
+    def test_conflicting_support_dependency(self):
+        r=self.calc((self.f,Fact('t1',self.c,100,100),Fact('t2',self.c,200,200)),(replace(self.l,supports=('t1',)),))
+        self.assertTrue(all(x['state']=='conflict' for x in r.values()))
     def test_cross_period(self):
         b=replace(self.b,period='2026-02')
         with self.assertRaises(ValueError): reconcile((self.a,b),(self.f,),(replace(self.l,left=b,supports=('bank',)),))
