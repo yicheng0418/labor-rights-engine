@@ -53,11 +53,13 @@ def reconcile(keys, facts, links=(), *, withdrawn=()):
         if scope(l.left)!=scope(l.right): raise ValueError('cross scope link unsupported')
         if l.id in active and l.reviewed and all(i in active and fm[i].status=='reviewed' and scope(fm[i].key)==scope(l.left) for i in l.supports): enabled.append(l)
         else: blocked.append(l.id)
+    # Dependency connectivity includes support keys, even without numeric edges.
+    groups=[{l.left,l.right,*(fm[i].key for i in l.supports)} for l in enabled]
     result={}; remaining=set(keys)
     while remaining:
         component={next(iter(remaining))}
         while True:
-            new=component|{k for l in enabled if l.left in component or l.right in component for k in (l.left,l.right)}
+            new=component|{k for g in groups if component & g for k in g}
             if new==component: break
             component=new
         remaining-=component
